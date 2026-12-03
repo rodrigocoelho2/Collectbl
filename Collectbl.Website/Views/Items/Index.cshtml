@@ -1,0 +1,280 @@
+@model ItemPageModel
+@using System.Globalization
+@using Collectbl.Library.Items
+@using Collectbl.Library.Platforms
+@{
+    Layout = "_App";
+    var detail = Model.Detail;
+    var item = detail.Item;
+    var platform = Platforms.Get(item.PlatformKey);
+    var wishlist = item.Status == ItemStatus.Wishlist;
+    ViewData["Title"] = item.Name;
+    var tier = Copies.Tier(item.Completeness) ?? PriceTier.Complete;
+    var tiers = new (PriceTier Tier, decimal? Price, int Count)[]
+    {
+        (PriceTier.Loose, item.Loose, item.LooseCount),
+        (PriceTier.Complete, item.Complete, item.CompleteCount),
+        (PriceTier.Sealed, item.Sealed, item.SealedCount),
+    };
+    decimal? Pick(PriceDayDTO d, PriceTier t) => t switch { PriceTier.Loose => d.Loose, PriceTier.Complete => d.Complete, _ => d.Sealed };
+    var history = detail.History.Where(d => Pick(d, tier) is not null).Select(d => (d.Day, Pick(d, tier)!.Value)).ToList();
+    var (line, area) = Charts.Paths(history, 800, 150);
+    var json = System.Text.Json.JsonSerializer.Serialize(detail.History.Select(static d => new
+    {
+        d = d.Day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+        l = d.Loose,
+        c = d.Complete,
+        s = d.Sealed,
+    }));
+    var gain = item.Value is { } worth && item.PaidPrice is { } paid ? worth - paid : (decimal?)null;
+    var gainPct = gain is { } g && item.PaidPrice is > 0 ? Math.Round(g / item.PaidPrice!.Value * 100m, 0) : (decimal?)null;
+    var parts = new (string Key, string Label, bool On, string Icon)[]
+    {
+        ("hasItem", Copies.ItemPart(item.Kind, platform.Media), item.HasItem, item.Kind == ItemKind.Console ? "pad" : "cart"),
+        ("hasBox", "Box", item.HasBox, "box"),
+        ("hasManual", "Manual", item.HasManual, "book"),
+        ("hasExtras", "Inserts, poster, map", item.HasExtras, "image"),
+        ("isSealed", "Still sealed", item.IsSealed, "sparkle"),
+    };
+    var facts = new List<(string Label, string Value)>();
+    if (item.Condition is { } condition) { facts.Add(("Condition", Copies.Label(condition))); }
+    facts.Add(("Region", Copies.Label(item.Region)));
+    if (item.Location is { } location) { facts.Add(("Where it is", location)); }
+    if (item.BoughtFrom is { } from) { facts.Add(("Bought from", from)); }
+    if (item.PaidOn is { } on) { facts.Add(("Bought on", Fmt.LongDate(on))); }
+    facts.Add(("Added", Fmt.ShortDate(item.AddedAt)));
+    var back = wishlist ? "/wishlist" : "/collection";
+}
+
+<nav class="crumbs rise" aria-label="Where you are">
+    <a href="@back">@(wishlist ? "Wishlist" : "Collection")</a><span aria-hidden="true">/</span>
+    <a href="@back?platform=@platform.Key">@platform.Name</a><span aria-hidden="true">/</span>
+    <span aria-current="page">@item.Name</span>
+</nav>
+
+@if (Model.JustAdded)
+{
+    <div class="msg ok rise" role="status">@Icons.Get("check")<p>@(wishlist ? "On your wishlist." : "On your shelf.") @(item.Value is null && detail.PricesEnabled ? "eBay had too few listings for a price: give it your own value, or other search words, below." : string.Empty)</p></div>
+}
+
+<section class="item-hero" data-item="@item.Id">
+    <div class="item-cover rise">
+        <partial name="_Cover" model="new CoverView(item, Big: true, Eager: true)" />
+    </div>
+
+    <div class="item-main">
+        <div class="chips rise">
+            <span class="chip static" style="--chip:@platform.Colour"><i style="background:@platform.Colour"></i>@platform.Name</span>
+            <span class="chip static">@Copies.Label(item.Region)</span>
+            @if (item.Year is { } year)
+            {
+                <span class="chip static">@year</span>
+            }
+            <span class="chip static">@Fmt.Kind(item.Kind)</span>
+            @if (wishlist)
+            {
+                <span class="chip static wish">@Icons.Get("heart")Wishlist</span>
+            }
+        </div>
+        <h1 class="item-title rise d1">@item.Name</h1>
+        @if (item.Variant is { } variant)
+        {
+            <p class="soft rise d1">@variant</p>
+        }
+
+        <div class="value-cards rise d1">
+            <div class="card mini-card">
+                <span class="tile-label">@(wishlist ? "It costs about" : "Your copy is worth")</span>
+                <b class="mini-num" data-value>@Fmt.Euro(item.Value)</b>
+                <span class="faint small" data-value-note>@Copies.Label(item.Completeness) · @Fmt.ValueSourceLabel(item.ValueSource)</span>
+            </div>
+            @if (wishlist)
+            {
+                <div class="card mini-card">
+                    <span class="tile-label">Your alert price</span>
+                    <b class="mini-num">@Fmt.Euro(item.TargetPrice)</b>
+                    <span class="faint small">@(item.TargetPrice is { } target && item.Value is { } cost ? (cost <= target ? "the listings are there" : $"{Fmt.Euro(cost - target)} to go") : "set one in Edit")</span>
+                </div>
+            }
+            else
+            {
+                <div class="card mini-card">
+                    <span class="tile-label">You paid</span>
+                    <b class="mini-num">@Fmt.Euro(item.PaidPrice)</b>
+                    <span class="faint small">@(item.PaidOn is { } day ? Fmt.ShortDate(day) : "—")@(item.BoughtFrom is { } shop ? " · " + shop : string.Empty)</span>
+                </div>
+                <div class="card mini-card @(gain is { } gg ? (gg >= 0 ? "gain" : "loss") : string.Empty)" data-gain-card>
+                    <span class="tile-label">Gain</span>
+                    <b class="mini-num" data-gain>@(gain is { } x ? Fmt.SignedEuro(x) : "—")</b>
+                    <span class="faint small" data-gain-pct>@(gainPct is { } pct ? Fmt.Percent(pct) + " on what you paid" : "add what you paid")</span>
+                </div>
+            }
+        </div>
+
+        <div class="card guide rise d2" data-guide data-tier="@tier">
+            <script type="application/json" data-history>@Html.Raw(json)</script>
+            <div class="card-head">
+                <h2>Price guide</h2>
+                <span class="faint small">
+                    @if (detail.Checking)
+                    {
+                        <span class="checking" data-checking>@Icons.Get("refresh")checking eBay…</span>
+                    }
+                    else if (item.CheckedAt is { } checkedAt)
+                    {
+                        <text>asking prices on eBay · checked @Fmt.Ago(checkedAt)</text>
+                    }
+                    else if (detail.PricesEnabled)
+                    {
+                        <text>not checked yet</text>
+                    }
+                </span>
+            </div>
+            <div class="tiers" role="tablist" aria-label="Condition">
+                @foreach (var t in tiers)
+                {
+                    <button type="button" class="tier" role="tab" aria-selected="@(t.Tier == tier ? "true" : "false")" data-tier-pick="@t.Tier">
+                        <span class="tier-label">@Copies.Label(t.Tier)</span>
+                        <span class="tier-price mono">@Fmt.Euro(t.Price)</span>
+                        <span class="tier-count">@(t.Count > 0 ? Fmt.Plural(t.Count, "listing", "listings") : "too few listings")</span>
+                    </button>
+                }
+            </div>
+            @if (detail.History.Count > 0)
+            {
+                <svg class="chart small-chart" viewBox="0 0 800 150" preserveAspectRatio="none" role="img" aria-label="The guide's price over the last year">
+                    <path class="chart-line" d="@line" data-line />
+                </svg>
+                <div class="chart-foot mono" data-axis>
+                    @if (detail.History.Count > 0)
+                    {
+                        <span>@Fmt.ShortDate(detail.History[0].Day)</span><span>@Fmt.ShortDate(detail.History[^1].Day)</span>
+                    }
+                </div>
+            }
+            else if (detail.PricesEnabled)
+            {
+                <p class="faint small">The history starts with the first check; a point is added every day.</p>
+            }
+            @if (!detail.PricesEnabled)
+            {
+                <p class="note">The price guide is off: add a free eBay keyset to <code>.env</code> (see <a href="/settings#prices">Settings</a>). Until then, give it your own value in Edit.</p>
+            }
+            else if (item.PriceProblem is { } problem)
+            {
+                <p class="note err">The last check didn't work: @problem. The prices from before stay.</p>
+            }
+        </div>
+    </div>
+</section>
+
+<section class="item-grid">
+    <div class="card rise d2">
+        <div class="card-head">
+            <h2>What you have</h2>
+            <span class="faint small" data-completeness>@Copies.Label(item.Completeness)</span>
+        </div>
+        <div class="parts" data-parts>
+            @foreach (var part in parts)
+            {
+                <button type="button" class="part" aria-pressed="@(part.On ? "true" : "false")" data-part="@part.Key">
+                    <span class="part-ico">@Icons.Get(part.Icon)</span>
+                    <span class="part-label">@part.Label</span>
+                    <span class="part-check" aria-hidden="true">@Icons.Get("check")</span>
+                </button>
+            }
+        </div>
+        <p class="faint small">Tap what's there: the value follows (loose, boxed, complete in box, sealed).</p>
+    </div>
+
+    <div class="card rise d2">
+        <div class="card-head">
+            <h2>@(wishlist ? "The one you want" : "Your copy")</h2>
+            <button type="button" class="btn ghost small" data-open="edit-dialog">@Icons.Get("edit")Edit</button>
+        </div>
+        <dl class="facts">
+            @foreach (var (label, value) in facts)
+            {
+                <div><dt>@label</dt><dd>@value</dd></div>
+            }
+        </dl>
+        @if (item.Notes is { } notes)
+        {
+            <p class="notes">@notes</p>
+        }
+        @if (wishlist)
+        {
+            <form class="got-it" method="post" action="/items/@item.Id/got-it">
+                @Html.AntiForgeryToken()
+                <label class="field compact"><span class="label">Paid</span><input name="paidPrice" inputmode="decimal" placeholder="€" autocomplete="off" /></label>
+                <button class="btn" type="submit">@Icons.Get("check")Got it!</button>
+            </form>
+        }
+    </div>
+
+    <div class="card rise d3">
+        <div class="card-head">
+            <h2>Listings it's from</h2>
+            <span class="faint small">@string.Join(" · ", detail.Sites.Select(static s => s.Replace("EBAY_", "eBay.", StringComparison.Ordinal).ToLowerInvariant()))</span>
+        </div>
+        @if (detail.Listings.Count == 0)
+        {
+            <p class="faint">@(detail.PricesEnabled ? "No listing matched yet. Other search words often help (a PAL title in Spanish, without the subtitle…)." : "The price guide is off.")</p>
+        }
+        else
+        {
+            <ul class="listings">
+                @foreach (var listing in detail.Listings.Take(12))
+                {
+                    <li>
+                        <a href="@listing.Url" rel="noopener noreferrer" target="_blank">
+                            <span class="listing-title">@listing.Title</span>
+                            <span class="badge">@Copies.Badge(listing.Tier switch { PriceTier.Loose => Completeness.Loose, PriceTier.Complete => Completeness.Complete, _ => Completeness.Sealed })</span>
+                            <span class="mono">@Fmt.Euro(listing.Price)</span>
+                        </a>
+                    </li>
+                }
+            </ul>
+        }
+        @if (detail.PricesEnabled)
+        {
+            <div class="query">
+                <p class="small">Searched for <code>@detail.Query</code>@(detail.CustomQuery ? " (your words)" : string.Empty)</p>
+                <div class="query-acts">
+                    <button type="button" class="btn ghost small" data-price-check>@Icons.Get("refresh")Check eBay now</button>
+                    <details class="query-edit">
+                        <summary class="btn ghost small">@Icons.Get("search")Other words</summary>
+                        <form class="query-form" data-price-query>
+                            <label class="sr-only" for="query-words">Search words</label>
+                            <input id="query-words" name="query" value="@(detail.CustomQuery ? detail.Query : string.Empty)" placeholder="e.g. pokemon amarillo game boy" maxlength="200" autocomplete="off" />
+                            <button class="btn small" type="submit">Search</button>
+                            @if (detail.CustomQuery)
+                            {
+                                <button class="btn ghost small" type="button" data-price-reset>Back to the name</button>
+                            }
+                        </form>
+                    </details>
+                </div>
+            </div>
+        }
+    </div>
+</section>
+
+<section class="danger rise d3">
+    <form method="post" action="/items/@item.Id/delete" data-confirm="Take @item.Name off your @(wishlist ? "wishlist" : "shelf")? Its price history stays for anyone else who has it.">
+        @Html.AntiForgeryToken()
+        <button class="btn ghost danger-btn small" type="submit">@Icons.Get("trash")Remove from @(wishlist ? "wishlist" : "collection")</button>
+    </form>
+</section>
+
+<dialog class="dlg" id="edit-dialog" aria-labelledby="edit-title" data-open-at-start="@(Model.Editing ? "true" : null)">
+    <header class="dlg-head">
+        <h2 id="edit-title">Edit @item.Name</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Close">@Icons.Get("x")</button>
+    </header>
+    @{
+        ViewData["FormAction"] = $"/items/{item.Id}";
+        ViewData["FormSubmit"] = "Save";
+    }
+    <partial name="_ItemForm" model="ItemForm.From(item)" view-data="ViewData" />
+</dialog>

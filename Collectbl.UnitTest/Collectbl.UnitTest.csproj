@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Unit tests: the price guide (reading listing titles, sorting them into loose / complete / sealed, the medians),
+       what a copy is worth, product keys, the home numbers, the platforms, the IGDB mapping, reading typed prices,
+       passwords and the SDK contract. No database, no network. -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Collectbl.Library\Collectbl.Library.csproj" />
+    <ProjectReference Include="..\Collectbl.Sdk\Collectbl.Sdk.csproj" />
+    <ProjectReference Include="..\Collectbl.WebApi\Collectbl.WebApi.csproj" />
+    <ProjectReference Include="..\Collectbl.Website\Collectbl.Website.csproj" />
+  </ItemGroup>
+
+</Project>

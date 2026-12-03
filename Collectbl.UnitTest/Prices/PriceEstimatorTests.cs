@@ -1,0 +1,160 @@
+using Collectbl.Library.Enums;
+using Collectbl.WebApi.Features.Prices.Services;
+
+namespace Collectbl.UnitTest.Prices;
+
+/// <summary>
+/// The price guide: which listings count, which price each counts for, and the medians without the outliers.
+/// </summary>
+public sealed class PriceEstimatorTests
+{
+    private static readonly PricedProduct Yellow = new(ItemKind.Game, "gb", Region.Pal, "Pokémon Yellow Version: Special Pikachu Edition", null, "pokemon yellow");
+    private static readonly PricedProduct Ocarina = new(ItemKind.Game, "n64", Region.Pal, "The Legend of Zelda: Ocarina of Time", null, "legend zelda");
+    private static readonly PricedProduct GameBoyColor = new(ItemKind.Console, "gbc", Region.Pal, "Game Boy Color", null, "Game Boy Color");
+
+    private static int _id;
+
+    private static Listing L(string title, decimal price, int? condition = 3000, string currency = "EUR") =>
+        new((++_id).ToString(System.Globalization.CultureInfo.InvariantCulture), title, price, currency, condition, "https://www.ebay.es/itm/" + _id);
+
+    [Theory]
+    [InlineData("Pokemon Yellow Game Boy PAL", true)]
+    [InlineData("Pokemon Yellow GB", true)]
+    [InlineData("Pokemon Yellow Repro Game Boy", false)]
+    [InlineData("Lote juegos Game Boy Pokemon Yellow Red Blue", false)]
+    [InlineData("Pokemon Yellow Game Boy Advance", false)]
+    [InlineData("Pokemon Yellow Game Boy NTSC USA", false)]
+    [InlineData("Consola Game Boy con Pokemon Yellow", false)]
+    [InlineData("Pokemon Yellow Solo Caja Game Boy", false)]
+    public void Fits_OnlyThatGame(string title, bool expected) =>
+        Assert.Equal(expected, PriceEstimator.Fits(Yellow, ListingText.Normalize(title)));
+
+    [Fact]
+    public void Fits_NotASequelTheNameDoesntHave()
+    {
+        var land = new PricedProduct(ItemKind.Game, "gb", Region.Pal, "Super Mario Land", null, "super mario land");
+        Assert.True(PriceEstimator.Fits(land, ListingText.Normalize("Super Mario Land Game Boy PAL")));
+        Assert.False(PriceEstimator.Fits(land, ListingText.Normalize("Super Mario Land 2 6 Golden Coins Game Boy")));
+        var ps2 = new PricedProduct(ItemKind.Game, "ps2", Region.Pal, "Final Fantasy X", null, "final fantasy x");
+        Assert.True(PriceEstimator.Fits(ps2, ListingText.Normalize("Final Fantasy X PlayStation 2 PAL")));
+    }
+
+    [Theory]
+    [InlineData("Pokemon Yellow Game Boy PAL", "cartridge", PriceTier.Loose)]
+    [InlineData("Pokemon Yellow Game Boy solo cartucho", "cartridge", PriceTier.Loose)]
+    [InlineData("Pokemon Yellow Game Boy CIB", "cartridge", PriceTier.Complete)]
+    [InlineData("Pokemon Amarillo completo caja y manual", "cartridge", PriceTier.Complete)]
+    [InlineData("Pokemon Gelbe Edition OVP mit Anleitung", "cartridge", PriceTier.Complete)]
+    [InlineData("Pokemon Yellow precintado", "cartridge", PriceTier.Sealed)]
+    [InlineData("Final Fantasy X PS2", "disc", PriceTier.Complete)]
+    [InlineData("Final Fantasy X PS2 disc only", "disc", PriceTier.Loose)]
+    public void TierOf_ReadsTheTitle(string title, string media, PriceTier expected) =>
+        Assert.Equal(expected, PriceEstimator.TierOf(ItemKind.Game, media, ListingText.Normalize(title), 3000));
+
+    [Theory]
+    [InlineData("Pokemon Yellow boxed")]
+    [InlineData("Pokemon Yellow con caja sin manual")]
+    public void TierOf_ABoxWithoutTheManualDoesntCount(string title) =>
+        Assert.Null(PriceEstimator.TierOf(ItemKind.Game, "cartridge", ListingText.Normalize(title), 3000));
+
+    [Fact]
+    public void Estimate_TakesTheMedianOfEachTier()
+    {
+        var estimate = PriceEstimator.Estimate(Yellow,
+        [
+            L("Pokemon Yellow Game Boy", 28m), L("Pokemon Yellow GB PAL", 32m), L("Pokemon Yellow Gameboy", 30m),
+            L("Pokemon Yellow Game Boy CIB", 95m), L("Pokemon Yellow complete in box GB", 105m),
+            L("Pokemon Yellow Game Boy sealed", 600m),
+        ]);
+
+        Assert.Equal(30m, estimate.Loose);
+        Assert.Equal(3, estimate.LooseCount);
+        Assert.Equal(100m, estimate.Complete);
+        Assert.Equal(2, estimate.CompleteCount);
+        Assert.Null(estimate.Sealed);   // one listing isn't a price
+        Assert.Equal(5, estimate.Used.Count);
+    }
+
+    [Fact]
+    public void Estimate_DropsOutliersAndOtherCurrencies()
+    {
+        var estimate = PriceEstimator.Estimate(Yellow,
+        [
+            L("Pokemon Yellow Game Boy", 30m), L("Pokemon Yellow Game Boy", 31m), L("Pokemon Yellow Game Boy", 29m),
+            L("Pokemon Yellow Game Boy", 33m), L("Pokemon Yellow Game Boy", 500m), L("Pokemon Yellow Game Boy", 2m),
+            L("Pokemon Yellow Game Boy", 10m, currency: "GBP"),
+        ]);
+
+        Assert.Equal(30.5m, estimate.Loose);
+        Assert.Equal(4, estimate.LooseCount);
+    }
+
+    [Fact]
+    public void Estimate_KeepsTheListingsThatNameTheGameBest()
+    {
+        var estimate = PriceEstimator.Estimate(Ocarina,
+        [
+            L("Zelda Ocarina of Time N64 PAL", 35m), L("The Legend of Zelda Ocarina of Time Nintendo 64", 40m),
+            L("Zelda Majoras Mask N64", 60m), L("Zelda Majoras Mask Nintendo 64 PAL", 65m),
+        ]);
+
+        Assert.Equal(37.5m, estimate.Loose);
+        Assert.Equal(2, estimate.LooseCount);
+    }
+
+    [Fact]
+    public void Estimate_ASameListingOnTwoSitesCountsOnce()
+    {
+        var a = L("Pokemon Yellow Game Boy", 30m);
+        var estimate = PriceEstimator.Estimate(Yellow, [a, a with { }, L("Pokemon Yellow Game Boy", 40m)]);
+        Assert.Equal(2, estimate.LooseCount);
+    }
+
+    [Theory]
+    [InlineData("Consola Game Boy Color PAL", PriceTier.Loose, true)]
+    [InlineData("Game Boy Color en caja", PriceTier.Complete, true)]
+    [InlineData("Game Boy Color con juegos", null, false)]
+    [InlineData("Cargador Game Boy Color", null, false)]
+    public void Consoles_AloneOrInTheirBox(string title, PriceTier? tier, bool fits)
+    {
+        var text = ListingText.Normalize(title);
+        Assert.Equal(fits, PriceEstimator.Fits(GameBoyColor, text));
+        if (fits)
+        {
+            Assert.Equal(tier, PriceEstimator.TierOf(ItemKind.Console, "cartridge", text, 3000));
+        }
+    }
+
+    [Fact]
+    public void Keywords_AreTheTypedWordsWhenSomeoneTypedThem()
+    {
+        var custom = Yellow with { Query = "Pokemon Amarillo Game Boy", CustomQuery = true };
+        Assert.Equal(["pokemon", "amarillo"], PriceEstimator.Keywords(custom));
+        Assert.Equal(["super", "mario", "64"], PriceEstimator.Keywords(new PricedProduct(ItemKind.Game, "n64", Region.Pal, "Super Mario 64", null, "super mario 64")));
+    }
+
+    [Fact]
+    public void Median_EvenAndOdd()
+    {
+        Assert.Equal(2m, PriceEstimator.Median([3m, 1m, 2m]));
+        Assert.Equal(2.5m, PriceEstimator.Median([1m, 2m, 3m, 4m]));
+    }
+
+    [Fact]
+    public void DefaultQuery_NamesThePlatformTheWaysListingsDo()
+    {
+        Assert.Equal("pokemon yellow (game boy, gameboy, gb)", PriceService.DefaultQuery(ItemKind.Game, "Pokémon Yellow Version: Special Pikachu Edition", "gb", null));
+        Assert.Equal("Game Boy Color atomic purple", PriceService.DefaultQuery(ItemKind.Console, "Game Boy Color", "gbc", "Atomic Purple"));
+        Assert.Equal("pokemon yellow", PriceService.WithoutAlternatives("pokemon yellow (game boy, gameboy, gb)"));
+    }
+
+    [Fact]
+    public void Shorten_KeepsSearchesUnderEbaysLimit()
+    {
+        Assert.Equal("pokemon yellow", EbayClient.Shorten("  pokemon yellow "));
+        var longOne = string.Join(' ', Enumerable.Repeat("word", 30)) + " (game boy, gb)";
+        var cut = EbayClient.Shorten(longOne);
+        Assert.True(cut.Length <= EbayClient.MaxQuery);
+        Assert.DoesNotContain("(", cut);
+    }
+}

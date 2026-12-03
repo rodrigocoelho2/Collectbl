@@ -1,0 +1,23 @@
+@model CoverView
+@using Collectbl.Library.Items
+@using Collectbl.Library.Platforms
+@{
+    // A cover: the IGDB cover over the platform's colour (or, without one, the name on that colour), the platform's
+    // spine down the left and the completeness badge. Games stand like boxes; consoles lie like their boxes.
+    var item = Model.Item;
+    var platform = Platforms.Get(item.PlatformKey);
+    var shape = item.Kind == ItemKind.Game ? (platform.Media == "cartridge" && platform.Handheld ? "square" : "box") : "wide";
+    var badge = Copies.Badge(item.Completeness);
+}
+<span class="cover @shape @Model.Css" style="--tint:@Fmt.CoverTint(item.PlatformKey); --spine:@platform.Colour" data-vt="cover-@item.Id">
+    <span class="cover-name">@item.Name</span>
+    @if (item.CoverImageId is { } image)
+    {
+        <img class="cover-img" src="@Igdb.Url(image, Model.Big ? Igdb.CoverBig2x : Igdb.CoverBig)" alt="" loading="@(Model.Eager ? "eager" : "lazy")" decoding="async" />
+    }
+    <span class="cover-spine" aria-hidden="true"></span>
+    @if (Model.ShowBadge && badge.Length > 0)
+    {
+        <span class="cover-badge">@badge</span>
+    }
+</span>

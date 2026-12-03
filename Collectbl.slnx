@@ -1,0 +1,8 @@
+<Solution>
+  <Project Path="Collectbl.Database/Collectbl.Database.sqlproj" Type="42ea0dbd-9cf1-443e-919e-be9c484e4577" />
+  <Project Path="Collectbl.Library/Collectbl.Library.csproj" />
+  <Project Path="Collectbl.Sdk/Collectbl.Sdk.csproj" />
+  <Project Path="Collectbl.UnitTest/Collectbl.UnitTest.csproj" />
+  <Project Path="Collectbl.WebApi/Collectbl.WebApi.csproj" />
+  <Project Path="Collectbl.Website/Collectbl.Website.csproj" />
+</Solution>

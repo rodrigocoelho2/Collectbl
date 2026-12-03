@@ -1,0 +1,174 @@
+@model HomePageModel
+@using System.Globalization
+@using Collectbl.Library.Platforms
+@{
+    Layout = "_App";
+    ViewData["Title"] = "Home";
+    var home = Model.Home;
+    var today = Clock.Today;
+    var points = home.Points.Select(static p => (p.Day, p.Value)).ToList();
+    var range = Charts.InRange(points, 92, today);
+    var (line, area) = Charts.Paths(range, 800, 180);
+    var change = range.Count > 1 ? range[^1].Value - range[0].Value : 0m;
+    var changePct = range.Count > 1 && range[0].Value > 0 ? Math.Round(change / range[0].Value * 100m, 1) : 0m;
+    var gainPct = home.GainBase > 0 ? Math.Round(home.Gain / home.GainBase * 100m, 0) : 0m;
+    var maxPlatform = home.Platforms.Count > 0 ? Math.Max(1m, home.Platforms.Max(static p => p.Value)) : 1m;
+    var json = System.Text.Json.JsonSerializer.Serialize(home.Points.Select(static p => new { d = p.Day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), v = p.Value }));
+}
+
+@if (home.Items == 0 && home.Wishlist == 0)
+{
+    <section class="welcome rise">
+        <span class="welcome-mark" aria-hidden="true">@Icons.Logo(56)</span>
+        <h1>Your shelf is empty. For now.</h1>
+        <p class="soft">Add the games, consoles and accessories you have. Collectbl finds each one's price and keeps what your collection is worth, day by day.</p>
+        <div class="welcome-acts">
+            <a class="btn big" href="/add">@Icons.Get("plus")Add your first item</a>
+            <a class="btn ghost big" href="/add?wishlist=true">@Icons.Get("heart")Start a wishlist</a>
+        </div>
+        @if (!home.PricesEnabled)
+        {
+            <p class="note">The price guide is off: add a free eBay keyset to <code>.env</code> (see <a href="/settings#prices">Settings</a>). You can still give each item your own value.</p>
+        }
+    </section>
+}
+else
+{
+    <section class="hero-row">
+        <div class="card value-card rise" data-chart>
+            <script type="application/json" data-points>@Html.Raw(json)</script>
+            <div class="value-top">
+                <div>
+                    <div class="eyebrow">Your collection is worth</div>
+                    <div class="value-big" data-count="@home.Value.ToString(CultureInfo.InvariantCulture)">@Fmt.Euro(home.Value)</div>
+                    <div class="value-line">
+                        <span class="pill @Fmt.TrendCss(change)" data-change>@(change >= 0 ? "▲" : "▼") @Fmt.Euro(Math.Abs(change)) · @Fmt.Percent(changePct).TrimStart('+', '−')</span>
+                        <span class="soft"><span data-range-words>in the last 3 months</span>@(home.Paid > 0 ? $" · you paid {Fmt.Euro(home.Paid)}" : string.Empty)</span>
+                    </div>
+                </div>
+                <div class="seg" role="tablist" aria-label="Range">
+                    @foreach (var r in Charts.Ranges)
+                    {
+                        <button type="button" role="tab" aria-selected="@(r.Key == "3m" ? "true" : "false")" data-range="@r.Days" data-range-label="@r.Label">@r.Label</button>
+                    }
+                </div>
+            </div>
+            <svg class="chart" viewBox="0 0 800 180" preserveAspectRatio="none" role="img" aria-label="What your collection was worth over time">
+                <defs>
+                    <linearGradient id="value-fill" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="var(--accent)" stop-opacity=".32" />
+                        <stop offset="1" stop-color="var(--accent)" stop-opacity="0" />
+                    </linearGradient>
+                </defs>
+                <path class="chart-area" d="@area" fill="url(#value-fill)" data-area />
+                <path class="chart-line" d="@line" data-line />
+            </svg>
+            <div class="chart-foot mono" data-axis>
+                @if (range.Count > 0)
+                {
+                    <span>@Fmt.ShortDate(range[0].Day)</span><span>Today</span>
+                }
+            </div>
+            @if (home.Points.Count < 3)
+            {
+                <p class="faint small">The chart grows by a point a day: the price guide is checked every morning.</p>
+            }
+        </div>
+
+        <div class="tiles stagger">
+            <div class="card tile">
+                <span class="tile-label">Items</span>
+                <b class="tile-num" data-count="@home.Items">@home.Items</b>
+                <span class="faint">@Fmt.Plural(home.Games, "game", "games") · @Fmt.Plural(home.Consoles, "console", "consoles")@(home.Extras > 0 ? $" · {home.Extras} more" : string.Empty)</span>
+            </div>
+            <div class="card tile">
+                <span class="tile-label">Complete in box</span>
+                <b class="tile-num" data-count="@home.CompleteGames">@home.CompleteGames</b>
+                <span class="faint">@(home.Games > 0 ? $"{Math.Round(home.CompleteGames * 100m / home.Games, 0)}% of the games" : "no games yet")</span>
+            </div>
+            <div class="card tile">
+                <span class="tile-label">Gain on paid</span>
+                <b class="tile-num @(home.Gain >= 0 ? "up" : "down")">@(home.GainBase > 0 ? Fmt.Percent(gainPct) : "—")</b>
+                <span class="faint">@(home.GainBase > 0 ? $"{Fmt.SignedEuro(home.Gain)} on what you paid" : "add what you paid to see it")</span>
+            </div>
+            <a class="card tile" href="/wishlist">
+                <span class="tile-label">Wishlist</span>
+                <b class="tile-num" data-count="@home.Wishlist">@home.Wishlist</b>
+                <span class="faint">@(home.WishlistUnderTarget > 0 ? $"{home.WishlistUnderTarget} at or under your alert price" : "nothing under your alert price")</span>
+            </a>
+        </div>
+    </section>
+
+    @if (!home.PricesEnabled)
+    {
+        <div class="msg rise">@Icons.Get("info")<p>The price guide is off, so only the values you type count. Add a free eBay keyset (see <a href="/settings#prices">Settings</a>) for prices from the listings.</p></div>
+    }
+    else if (home.Unpriced > 0)
+    {
+        <p class="faint small rise">@Fmt.Plural(home.Unpriced, "item has", "items have") no price yet: eBay had too few listings. Give it your own value, or other search words, on its page.</p>
+    }
+
+    <section class="two-col">
+        <div class="card rise d1">
+            <div class="card-head">
+                <h2>By platform</h2>
+                <span class="faint small">value · items</span>
+            </div>
+            <ul class="bars">
+                @foreach (var p in home.Platforms.Take(8))
+                {
+                    var platform = Platforms.Get(p.Key);
+                    <li>
+                        <a href="/collection?platform=@p.Key">
+                            <span class="bar-name"><i style="background:@platform.Colour"></i>@platform.Name</span>
+                            <span class="bar-track"><i style="width:@((p.Value / maxPlatform * 100m).ToString("0.#", CultureInfo.InvariantCulture))%; background:@platform.Colour"></i></span>
+                            <span class="bar-num mono">@Fmt.Euro(p.Value) <span class="faint">· @p.Count</span></span>
+                        </a>
+                    </li>
+                }
+            </ul>
+        </div>
+
+        <div class="card rise d1">
+            <div class="card-head">
+                <h2>Most valuable</h2>
+                <a class="link" href="/collection?sort=value">See all</a>
+            </div>
+            @if (home.Top.Count == 0)
+            {
+                <p class="faint">Nothing has a value yet.</p>
+            }
+            <ol class="ranked">
+                @for (var i = 0; i < home.Top.Count; i++)
+                {
+                    var item = home.Top[i];
+                    <li>
+                        <a href="/items/@item.Id">
+                            <span class="rank mono">@(i + 1)</span>
+                            <partial name="_Cover" model='new CoverView(item, ShowBadge: false, Css: "thumb")' />
+                            <span class="ranked-text"><b>@item.Name</b><small>@Fmt.Sub(item)</small></span>
+                            <span class="trend mono @Fmt.TrendCss(item.Trend)">@Fmt.Trend(item.Trend)</span>
+                            <span class="ranked-value mono">@Fmt.Euro(item.Value)</span>
+                        </a>
+                    </li>
+                }
+            </ol>
+        </div>
+    </section>
+
+    @if (home.Recent.Count > 0)
+    {
+        <section class="rise d2">
+            <div class="section-head">
+                <h2>Recently added</h2>
+                <a class="link" href="/collection?sort=added">The whole shelf</a>
+            </div>
+            <div class="shelf">
+                @foreach (var item in home.Recent)
+                {
+                    <partial name="_Card" model="item" />
+                }
+            </div>
+        </section>
+    }
+}

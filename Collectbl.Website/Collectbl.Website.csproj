@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- Collectbl, the app (MVC): sign-in, home (the value and its chart), the shelf, the wishlist, an item's page and
+       adding things, for the phone and the computer. Talks to Collectbl.WebApi only through Collectbl.Sdk. -->
+  <PropertyGroup>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <UserSecretsId>collectbl-website-8b26e1f5</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Collectbl.Sdk\Collectbl.Sdk.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Collectbl.UnitTest" />
+  </ItemGroup>
+
+</Project>

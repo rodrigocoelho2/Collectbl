@@ -1,0 +1,100 @@
+@model AddPageModel
+@using Collectbl.Library.Platforms
+@{
+    Layout = "_App";
+    ViewData["Title"] = "Add";
+    var wish = Model.Wishlist ? "&wishlist=true" : string.Empty;
+    var igdb = Model.Source == CatalogSource.Igdb;
+    var platformsJson = System.Text.Json.JsonSerializer.Serialize(Platforms.All.ToDictionary(static p => p.Key, static p => new { name = p.Name, colour = p.Colour }));
+}
+<script type="application/json" id="platforms-json">@Html.Raw(platformsJson)</script>
+
+<section class="page-head rise">
+    <div>
+        <h1>@(Model.Wishlist ? "Add to the wishlist" : "Add to the shelf")</h1>
+        <p class="soft">Find it, pick the platform, say what you have of it.</p>
+    </div>
+    <a class="btn ghost" href="/add@(Model.Wishlist ? string.Empty : "?wishlist=true")">@Icons.Get(Model.Wishlist ? "shelf" : "heart")@(Model.Wishlist ? "To the shelf instead" : "To the wishlist instead")</a>
+</section>
+
+<section class="card add-card rise d1" data-add data-wishlist="@(Model.Wishlist ? "true" : "false")">
+    <h2>A game</h2>
+    @if (igdb)
+    {
+        <form class="add-search" action="/add" method="get" role="search" data-add-search>
+            @if (Model.Wishlist)
+            {
+                <input type="hidden" name="wishlist" value="true" />
+            }
+            <label class="search-box">
+                <span class="sr-only">Game</span>
+                @Icons.Get("search")
+                <input name="q" type="search" value="@Model.Query" placeholder="Pokémon Yellow, Ocarina of Time…" autocomplete="off" autofocus data-add-q />
+            </label>
+            <label class="select">
+                <span class="sr-only">Platform</span>
+                <select name="platform" data-add-platform>
+                    <option value="">Any platform</option>
+                    @foreach (var family in Platforms.Families.Where(static f => f != "Other"))
+                    {
+                        <optgroup label="@family">
+                            @foreach (var p in Platforms.All.Where(p => p.Family == family))
+                            {
+                                <option value="@p.Key" selected="@(p.Key == Model.Platform ? "selected" : null)">@p.Name</option>
+                            }
+                        </optgroup>
+                    }
+                </select>
+            </label>
+            <button type="button" class="btn ghost" data-scan>@Icons.Get("barcode")<span>Scan barcode</span></button>
+        </form>
+        <div class="results" data-add-results aria-live="polite">
+            <p class="faint">Type a name: the catalog has every game, with its cover.</p>
+        </div>
+        <p class="faint small">Not there? <a class="link" href="/add/new?kind=Game@(wish)">Add it by hand</a></p>
+    }
+    else
+    {
+        <p class="soft">There's no game catalog here yet, so games are added by name. (Settings says how to switch on IGDB, for covers.)</p>
+        <a class="btn" href="/add/new?kind=Game@(wish)">@Icons.Get("plus")Add a game</a>
+    }
+</section>
+
+<section class="card add-card rise d2">
+    <h2>A console</h2>
+    <div class="console-grid">
+        @foreach (var p in Platforms.All.Where(static p => p.Key != Platforms.OtherKey))
+        {
+            <a class="console-pick" href="/add/new?kind=Console&platform=@p.Key@(wish)" style="--tint:@p.Colour">
+                <i aria-hidden="true"></i><span>@p.Name</span>
+            </a>
+        }
+    </div>
+</section>
+
+<section class="card add-card rise d3">
+    <h2>Something else</h2>
+    <div class="add-other">
+        <a class="btn ghost" href="/add/new?kind=Accessory@(wish)">@Icons.Get("pad")A controller or accessory</a>
+        <a class="btn ghost" href="/add/new?kind=Other@(wish)">@Icons.Get("book")A guide, a poster, anything</a>
+    </div>
+</section>
+
+<dialog class="dlg scan-dlg" id="scan-dialog" aria-labelledby="scan-title" data-scan-dialog data-prices="@(Model.PricesEnabled ? "true" : "false")">
+    <header class="dlg-head">
+        <h2 id="scan-title">Scan a barcode</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Close">@Icons.Get("x")</button>
+    </header>
+    <div class="scan-view" data-scan-view hidden>
+        <video playsinline muted data-scan-video></video>
+        <span class="scan-frame" aria-hidden="true"></span>
+    </div>
+    <form class="scan-form" data-scan-form>
+        <label class="field">
+            <span class="label">Or type the digits under it</span>
+            <input name="code" inputmode="numeric" pattern="[0-9 ]{8,17}" placeholder="5 045 6xx xxx xxx" autocomplete="off" required />
+        </label>
+        <button class="btn" type="submit">Look it up</button>
+    </form>
+    <p class="faint small" data-scan-note>@(Model.PricesEnabled ? "Most games from the mid-90s on have one. Collectbl looks the code up on eBay and searches the catalog with the name it finds." : "Barcodes are looked up on eBay: switch on the price guide first (Settings).")</p>
+</dialog>

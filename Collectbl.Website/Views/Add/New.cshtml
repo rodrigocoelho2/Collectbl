@@ -1,0 +1,43 @@
+@model NewItemPageModel
+@using Collectbl.Library.Platforms
+@{
+    Layout = "_App";
+    var form = Model.Form;
+    var what = form.Kind switch { ItemKind.Console => "a console", ItemKind.Accessory => "an accessory", ItemKind.Other => "something", _ => "a game" };
+    ViewData["Title"] = string.IsNullOrWhiteSpace(form.Name) ? "Add " + what : "Add " + form.Name;
+    ViewData["FormAction"] = "/add";
+    ViewData["FormSubmit"] = form.Status == ItemStatus.Wishlist ? "Add to wishlist" : "Add to shelf";
+}
+
+<nav class="crumbs rise" aria-label="Where you are">
+    <a href="/add@(form.Status == ItemStatus.Wishlist ? "?wishlist=true" : string.Empty)">Add</a><span aria-hidden="true">/</span>
+    <span aria-current="page">@(string.IsNullOrWhiteSpace(form.Name) ? "By hand" : form.Name)</span>
+</nav>
+
+<section class="new-item">
+    <aside class="new-cover rise">
+        @if (form.CoverImageId is { } cover)
+        {
+            <span class="cover box" style="--tint:@Fmt.CoverTint(form.PlatformKey ?? Platforms.OtherKey); --spine:@Platforms.Get(form.PlatformKey).Colour">
+                <span class="cover-name">@form.Name</span>
+                <img class="cover-img" src="@Igdb.Url(cover, Igdb.CoverBig2x)" alt="" decoding="async" />
+                <span class="cover-spine" aria-hidden="true"></span>
+            </span>
+        }
+        else
+        {
+            <span class="cover box placeholder" style="--tint:@Fmt.CoverTint(form.PlatformKey ?? Platforms.OtherKey); --spine:@Platforms.Get(form.PlatformKey).Colour">
+                <span class="cover-name">@(string.IsNullOrWhiteSpace(form.Name) ? "?" : form.Name)</span>
+                <span class="cover-spine" aria-hidden="true"></span>
+            </span>
+        }
+        @if (form.Year is { } year)
+        {
+            <p class="faint small">@year · from IGDB</p>
+        }
+    </aside>
+    <div class="card rise d1">
+        <h1 class="form-title">Add @(string.IsNullOrWhiteSpace(form.Name) ? what : form.Name)</h1>
+        <partial name="_ItemForm" model="form" view-data="ViewData" />
+    </div>
+</section>

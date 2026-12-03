@@ -1,0 +1,78 @@
+<Project Sdk="Microsoft.Build.Sql/2.1.0">
+
+  <!-- SQL Server database of Collectbl: the accounts, the products and the items on everyone's shelf, the price guide and its history, and each day's value of a collection, with the stored procedures the WebApi calls. Builds to Collectbl.Database.dacpac,
+       which the db-deploy container publishes on every deploy (creates the database or brings it up to date) and which
+       also creates the app's own login (AppUser / AppPassword), so the WebApi never connects as sa.
+       Every script is listed below (no wildcards), so Visual Studio shows them with either SSDT flavour;
+       adding a script through Solution Explorer adds its line here. -->
+  <PropertyGroup>
+    <Name>Collectbl.Database</Name>
+    <DSP>Microsoft.Data.Tools.Schema.Sql.Sql160DatabaseSchemaProvider</DSP>
+    <ModelCollation>1033, CI</ModelCollation>
+    <DefaultCollation>SQL_Latin1_General_CP1_CI_AS</DefaultCollation>
+    <TargetDatabaseSet>True</TargetDatabaseSet>
+    <EnableDefaultSqlItems>false</EnableDefaultSqlItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Folder Include="Tables\" />
+    <Folder Include="StoredProcedures\" />
+    <Folder Include="StoredProcedures\Items\" />
+    <Folder Include="StoredProcedures\Prices\" />
+    <Folder Include="StoredProcedures\Users\" />
+    <Folder Include="StoredProcedures\Values\" />
+    <Folder Include="Scripts\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Build Include="Tables\dbo.Item.sql" />
+    <Build Include="Tables\dbo.Product.sql" />
+    <Build Include="Tables\dbo.ProductPrice.sql" />
+    <Build Include="Tables\dbo.ProductPriceDay.sql" />
+    <Build Include="Tables\dbo.User.sql" />
+    <Build Include="Tables\dbo.ValueDay.sql" />
+    <Build Include="StoredProcedures\Items\dbo.ItemDelete.sql" />
+    <Build Include="StoredProcedures\Items\dbo.ItemGet.sql" />
+    <Build Include="StoredProcedures\Items\dbo.ItemList.sql" />
+    <Build Include="StoredProcedures\Items\dbo.ItemParts.sql" />
+    <Build Include="StoredProcedures\Items\dbo.ItemSave.sql" />
+    <Build Include="StoredProcedures\Items\dbo.ProductSetQuery.sql" />
+    <Build Include="StoredProcedures\Items\dbo.ProductUpsert.sql" />
+    <Build Include="StoredProcedures\Prices\dbo.PriceSave.sql" />
+    <Build Include="StoredProcedures\Prices\dbo.PriceTargets.sql" />
+    <Build Include="StoredProcedures\Prices\dbo.ProductGet.sql" />
+    <Build Include="StoredProcedures\Prices\dbo.ProductPriceHistory.sql" />
+    <Build Include="StoredProcedures\Users\dbo.UserCount.sql" />
+    <Build Include="StoredProcedures\Users\dbo.UserCreate.sql" />
+    <Build Include="StoredProcedures\Users\dbo.UserDelete.sql" />
+    <Build Include="StoredProcedures\Users\dbo.UserGet.sql" />
+    <Build Include="StoredProcedures\Users\dbo.UserGetByDiscord.sql" />
+    <Build Include="StoredProcedures\Users\dbo.UserGetByName.sql" />
+    <Build Include="StoredProcedures\Users\dbo.UserList.sql" />
+    <Build Include="StoredProcedures\Users\dbo.UserSetAccent.sql" />
+    <Build Include="StoredProcedures\Users\dbo.UserSetDiscord.sql" />
+    <Build Include="StoredProcedures\Users\dbo.UserSetPassword.sql" />
+    <Build Include="StoredProcedures\Users\dbo.UserTouchLogin.sql" />
+    <Build Include="StoredProcedures\Values\dbo.ValueDaySave.sql" />
+    <Build Include="StoredProcedures\Values\dbo.ValueHistory.sql" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PostDeploy Include="Scripts\Script.PostDeployment.sql" />
+    <None Include="Scripts\deploy.sh" />
+    <None Include="Dockerfile" />
+  </ItemGroup>
+
+  <!-- The login the WebApi connects with. deploy.sh passes both (/v:AppUser=… /v:AppPassword=…); an empty password skips it. -->
+  <ItemGroup>
+    <SqlCmdVariable Include="AppUser">
+      <DefaultValue>collectbl</DefaultValue>
+      <Value>$(SqlCmdVar__1)</Value>
+    </SqlCmdVariable>
+    <SqlCmdVariable Include="AppPassword">
+      <DefaultValue></DefaultValue>
+      <Value>$(SqlCmdVar__2)</Value>
+    </SqlCmdVariable>
+  </ItemGroup>
+
+</Project>

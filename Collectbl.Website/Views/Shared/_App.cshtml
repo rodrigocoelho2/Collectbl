@@ -1,0 +1,77 @@
+@model AppPageModel
+@{
+    Layout = "_Layout";
+    ViewData["App"] = true;
+    var current = Model.Section;
+    string? Current(AppSection s) => s == current ? "page" : null;
+    var tabs = new (AppSection Section, string Href, string Icon, string Name)[]
+    {
+        (AppSection.Home, "/", "home", "Home"),
+        (AppSection.Collection, "/collection", "shelf", "Collection"),
+        (AppSection.Wishlist, "/wishlist", "heart", "Wishlist"),
+    };
+}
+<div class="app">
+    <header class="topbar">
+        <div class="topbar-in">
+            <a class="brand" href="/">@Icons.Logo(28)<span>Collectbl</span></a>
+            <nav class="nav" aria-label="Collectbl">
+                @foreach (var tab in tabs)
+                {
+                    <a href="@tab.Href" aria-current="@Current(tab.Section)">@tab.Name</a>
+                }
+            </nav>
+            <div class="top-acts">
+                <form class="top-search" action="/collection" method="get" role="search">
+                    <label class="sr-only" for="top-q">Search your shelf</label>
+                    @Icons.Get("search")
+                    <input id="top-q" name="q" type="search" placeholder="Search your shelf…" autocomplete="off" />
+                </form>
+                <a class="btn" href="/add" aria-current="@Current(AppSection.Add)">@Icons.Get("plus")<span>Add item</span></a>
+                <a class="icon-btn" href="/settings" aria-current="@Current(AppSection.Settings)" aria-label="Settings" title="Settings">@Icons.Get("settings")</a>
+                <a class="me" href="/settings" aria-label="Your account (@Model.UserName)">@Avatars.Get(Model.UserName)</a>
+            </div>
+        </div>
+    </header>
+
+    <main class="page@(ViewData["Wide"] is true ? " wide" : string.Empty)" id="main">
+        @if (Model.Notice is { } notice)
+        {
+            <div class="msg ok rise" role="status">@Icons.Get("check")<p>@notice</p></div>
+        }
+        @if (Model.Problem is { } problem)
+        {
+            <div class="msg err rise" role="alert">@Icons.Get("info")<p>@problem</p></div>
+        }
+        @if (Model.Unavailable is { } unavailable)
+        {
+            <section class="empty rise">
+                <span class="empty-ico">@Icons.Get("server")</span>
+                <h1>Collectbl's engine isn't answering</h1>
+                <p>@unavailable</p>
+                <a class="btn ghost" href="">Try again</a>
+            </section>
+            IgnoreBody();
+        }
+        else
+        {
+            @RenderBody()
+        }
+    </main>
+
+    <nav class="dock" aria-label="Collectbl">
+        <a href="/" aria-current="@Current(AppSection.Home)">@Icons.Get("home")<span>Home</span></a>
+        <a href="/collection" aria-current="@Current(AppSection.Collection)">@Icons.Get("shelf")<span>Collection</span></a>
+        <a class="dock-add" href="/add" aria-current="@Current(AppSection.Add)" aria-label="Add item">@Icons.Get("plus")</a>
+        <a href="/wishlist" aria-current="@Current(AppSection.Wishlist)">@Icons.Get("heart")<span>Wishlist</span></a>
+        <a href="/settings" aria-current="@Current(AppSection.Settings)">@Avatars.Get(Model.UserName, "dock-av")<span>You</span></a>
+    </nav>
+
+    <div class="toast" role="status" aria-live="polite" hidden></div>
+</div>
+@section Head {
+    @await RenderSectionAsync("Head", required: false)
+}
+@section Scripts {
+    @await RenderSectionAsync("Scripts", required: false)
+}

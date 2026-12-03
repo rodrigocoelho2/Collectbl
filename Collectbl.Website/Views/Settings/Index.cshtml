@@ -1,0 +1,169 @@
+@model SettingsPageModel
+@{
+    Layout = "_App";
+    ViewData["Title"] = "Settings";
+    var igdb = Model.Health?.Source == CatalogSource.Igdb;
+    var prices = Model.Health?.PricesEnabled == true;
+    var accent = Collectbl.Website.Security.CollectblAuthentication.Accent(User);
+}
+
+<div class="settings">
+    <h1 class="rise">Settings</h1>
+
+    <section class="card rise">
+        <div class="me-card">
+            @Avatars.Get(Model.UserName, "big")
+            <div>
+                <b>@Model.UserName</b>
+                <small class="faint">@(Model.IsAdmin ? "Admin" : "Member")</small>
+            </div>
+            <form class="push" method="post" action="/sign-out">
+                @Html.AntiForgeryToken()
+                <button class="btn ghost small" type="submit">@Icons.Get("logout")Sign out</button>
+            </form>
+        </div>
+    </section>
+
+    <section class="card rise d1">
+        <h2>Colour</h2>
+        <p class="soft">The colour of buttons, charts and highlights. It follows your account to every device.</p>
+        <div class="swatches" role="radiogroup" aria-label="Colour" data-accents>
+            @foreach (var theme in Collectbl.Library.Themes.Accents.All)
+            {
+                var on = theme.Key == accent;
+                <button type="button" class="swatch" role="radio" aria-checked="@(on ? "true" : "false")" data-accent-pick="@theme.Key" style="--sw: @theme.Color">
+                    <span class="swatch-dot" aria-hidden="true"></span><span>@theme.Name</span>
+                </button>
+            }
+        </div>
+    </section>
+
+    <section class="card rise d1" id="prices">
+        <h2>Price guide</h2>
+        @if (prices)
+        {
+            <p class="status-line"><span class="dot on"></span>On: eBay listings from @string.Join(", ", Model.Health!.Sites.Select(static s => s.Replace("EBAY_", "eBay.", StringComparison.Ordinal).ToLowerInvariant())).</p>
+            <p class="soft">Every morning Collectbl searches eBay for everything on a shelf or a wishlist, keeps the listings that are that game (right platform and region; no reproductions, lots or empty boxes), and takes the middle price of the loose ones, the complete-in-box ones and the sealed ones. These are <b>asking prices</b>, usually a little over what things sell for. Your own value on an item always wins.</p>
+        }
+        else
+        {
+            <p class="status-line"><span class="dot"></span>Off: only the values you type count.</p>
+            <p class="soft">Switch it on with a free eBay developer keyset:</p>
+            <ol class="steps">
+                <li>Join the eBay Developers Program at <a href="https://developer.ebay.com/signin" rel="noopener" target="_blank">developer.ebay.com</a> (free; approval takes about a day).</li>
+                <li>In <b>Application Keys</b>, create a <b>Production</b> keyset. When it asks about marketplace account deletion notifications, choose to opt out (Collectbl keeps no eBay user data).</li>
+                <li>Put the <b>App ID</b> and the <b>Cert ID</b> in <code>.env</code> as <code>EBAY_CLIENT_ID</code> and <code>EBAY_CLIENT_SECRET</code>, and update Collectbl.</li>
+            </ol>
+        }
+    </section>
+
+    <section class="card rise d1">
+        <h2>Game catalog</h2>
+        @if (igdb)
+        {
+            <p class="status-line"><span class="dot on"></span>IGDB: every game, with its cover and year.</p>
+        }
+        else
+        {
+            <p class="status-line"><span class="dot"></span>None: games are added by name, without covers.</p>
+            <p class="soft">For the catalog, create a free application at <a href="https://dev.twitch.tv/console/apps" rel="noopener" target="_blank">dev.twitch.tv</a> (any name, redirect URL <code>http://localhost</code>, category “Application Integration”), then put its Client ID and a new Client Secret in <code>.env</code> as <code>IGDB_CLIENT_ID</code> and <code>IGDB_CLIENT_SECRET</code>, and update Collectbl. The same application as Ludex's works.</p>
+        }
+    </section>
+
+    @if (Model.DiscordEnabled)
+    {
+        <section class="card rise d2 discord-card" id="discord">
+            <span class="empty-ico" aria-hidden="true"><span class="discord-mark" aria-hidden="true"></span></span>
+            <div>
+                <h2>Discord</h2>
+                @if (Model.DiscordLinked)
+                {
+                    <p class="soft">Linked to <b>@(Model.DiscordName ?? "your Discord account")</b>. "Sign in with Discord" opens this account@(Model.HasPassword ? "; your password still works too." : ". It's the only way in until you set a password below.")</p>
+                }
+                else
+                {
+                    <p class="soft">Link your Discord account to sign in with it instead of your password. Nothing on your shelf changes.</p>
+                }
+                @switch (Model.DiscordNote)
+                {
+                    case "linked":
+                        <p class="note ok">Discord is linked. Next time, use "Sign in with Discord".</p>
+                        break;
+                    case "unlinked":
+                        <p class="note">Discord is unlinked. Sign in with your password.</p>
+                        break;
+                    case "taken":
+                        <p class="note err">That Discord account is already linked to another account here.</p>
+                        break;
+                    case "failed":
+                        <p class="note err">Discord didn't finish. Try again.</p>
+                        break;
+                    case "needs-password":
+                        <p class="note err">Discord is the only way into this account. Set a password below before unlinking it.</p>
+                        break;
+                }
+            </div>
+            @* Without a password, unlinking would lock the account: the button waits for one. *@
+            @if (Model.DiscordLinked && Model.HasPassword)
+            {
+                <form method="post" action="/settings/discord/unlink">
+                    @Html.AntiForgeryToken()
+                    <button class="btn ghost" type="submit">Unlink</button>
+                </form>
+            }
+            else if (!Model.DiscordLinked)
+            {
+                <form method="post" action="/settings/discord">
+                    @Html.AntiForgeryToken()
+                    <button class="btn discord-btn" type="submit"><span class="discord-mark" aria-hidden="true"></span>Link Discord</button>
+                </form>
+            }
+        </section>
+    }
+
+    <section class="card rise d2">
+        <h2>@(Model.HasPassword ? "Password" : "Set a password")</h2>
+        <form class="stack" method="post" action="/settings/password" autocomplete="off">
+            @Html.AntiForgeryToken()
+            @if (Model.HasPassword)
+            {
+                <label class="field"><span class="label">Current password</span><input name="currentPassword" type="password" autocomplete="current-password" required /></label>
+            }
+            else
+            {
+                <p class="soft">You signed up with Discord. Add a password to sign in with your user name too.</p>
+            }
+            <div class="two">
+                <label class="field"><span class="label">New password</span><input name="newPassword" type="password" autocomplete="new-password" minlength="8" required /></label>
+                <label class="field"><span class="label">New password again</span><input name="confirmPassword" type="password" autocomplete="new-password" minlength="8" required /></label>
+            </div>
+            <button class="btn" type="submit">@(Model.HasPassword ? "Change password" : "Set password")</button>
+        </form>
+    </section>
+
+    @if (Model.IsAdmin && Model.Users.Count > 0)
+    {
+        <section class="card rise d3">
+            <h2>Accounts</h2>
+            <ul class="people">
+                @foreach (var user in Model.Users)
+                {
+                    <li class="person">
+                        @Avatars.Get(user.UserName)
+                        <span class="person-text"><b>@user.UserName</b><small class="faint">@(user.Role == UserRole.Admin ? "Admin" : "Member") · @(user.LastSignInAt is { } at ? "last signed in " + Fmt.Ago(at) : "never signed in")</small></span>
+                        @if (user.Id != Model.UserId)
+                        {
+                            <form method="post" action="/settings/delete-user" class="push" data-confirm="Delete @user.UserName and their whole collection? This can't be undone.">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@user.Id" />
+                                <button class="icon-btn" type="submit" aria-label="Delete @user.UserName" title="Delete">@Icons.Get("trash")</button>
+                            </form>
+                        }
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+
+    <p class="faint small version">@AppPageModel.ProductName @AppPageModel.CurrentVersion · <a href="https://github.com/rodrigocoelho2/Collectbl" rel="noopener" target="_blank">GitHub</a></p>
+</div>

@@ -1,0 +1,11 @@
+@model ItemDTO
+@using Collectbl.Library.Platforms
+@* One card of a shelf: the cover, the name, the platform and the value. *@
+<a class="card-item" href="/items/@Model.Id">
+    <partial name="_Cover" model="new CoverView(Model)" />
+    <span class="card-text">
+        <span class="card-name">@Model.Name</span>
+        <span class="card-sub">@(Model.Kind == ItemKind.Console ? (Model.Variant ?? Platforms.Get(Model.PlatformKey).Name) : Platforms.Get(Model.PlatformKey).Name)</span>
+    </span>
+    <span class="card-value mono@(Model.ValueSource == ValueSource.Manual ? " manual" : string.Empty)">@Fmt.Euro(Model.Value)</span>
+</a>

@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Collectbl on the phone</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&amp;family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
+<style>
+body{margin:0;background:#0E0F13}
+a{color:#ECE9E2;text-decoration:none}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; box-sizing: border-box; overflow: hidden; background: radial-gradient(420px 260px at 90% -5%, color-mix(in srgb, {{accent}} 16%, transparent), transparent 70%), #0E0F13; color: #ECE9E2; font-family: Inter, system-ui, sans-serif; font-size: 15px; line-height: 1.45; padding: 48px 20px 0; display: flex; flex-direction: column; gap: 14px">
+
+  <div style="display: flex; justify-content: space-between; align-items: center">
+    <span style="font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 24px; letter-spacing: -.02em">Collectbl</span>
+    <span aria-label="Rodas" style="width: 36px; height: 36px; border-radius: 50%; background: #2A2C35; display: grid; place-items: center; font-weight: 700">R</span>
+  </div>
+
+  <div style="padding: 20px; border-radius: 20px; background: #16181E; border: 1px solid rgba(255,255,255,.07)">
+    <div style="font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: #A3A09A; font-weight: 600">Your collection</div>
+    <div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 8px">
+      <span style="font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 48px; line-height: 1.05; letter-spacing: -.03em">€3,940</span>
+      <span style="padding: 3px 9px; border-radius: 999px; background: rgba(111,211,154,.14); color: #6FD39A; font: 700 12px 'JetBrains Mono', monospace; margin-bottom: 8px">▲ 8.6%</span>
+    </div>
+    <svg viewBox="0 0 300 60" preserveAspectRatio="none" style="width: 100%; height: 40px; margin-top: 6px" role="img" aria-label="Value rising over 90 days">
+      <path d="M0 52 L30 50 L60 51 L90 44 L120 45 L150 36 L180 38 L210 26 L240 22 L270 14 L300 10" fill="none" stroke="{{accent}}" stroke-width="2.5" vector-effect="non-scaling-stroke"></path>
+    </svg>
+    <div style="display: flex; justify-content: space-between; color: #A3A09A; font-size: 13px; margin-top: 6px"><span>64 items</span><span>23 complete in box</span><span>paid €2,105</span></div>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+    <sc-for list="{{actions}}" as="a" hint-placeholder-count="3">
+      <button style="height: 64px; border-radius: 14px; border: 1px solid rgba(255,255,255,.08); background: {{a.bg}}; color: {{a.color}}; font: 600 13px Inter, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="{{a.icon}}"></path></svg>{{a.label}}</button>
+    </sc-for>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 10px">
+    <div style="display: flex; justify-content: space-between; align-items: baseline">
+      <span style="font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 19px">Recently added</span>
+      <a href="#" style="color: {{accent}}; font-size: 14px; font-weight: 600">See all</a>
+    </div>
+    <div style="display: flex; gap: 12px; margin-right: -20px">
+      <sc-for list="{{recent}}" as="r" hint-placeholder-count="4">
+        <div style="flex: none; width: 104px; display: flex; flex-direction: column; gap: 6px">
+          <div style="position: relative; height: 124px; border-radius: 10px; background: {{r.bg}}; padding: 8px; display: flex; align-items: flex-end; overflow: hidden">
+            <span style="position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: {{r.spine}}"></span>
+            <span style="font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 13px; line-height: 1.05; color: rgba(255,255,255,.94)">{{r.title}}</span>
+          </div>
+          <span style="font-family: 'JetBrains Mono', monospace; font-weight: 700; font-size: 13px">{{r.value}} <span style="color: #8A8780; font-weight: 500">{{r.cond}}</span></span>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+
+  <div style="display: flex; flex-direction: column">
+    <span style="font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 19px; margin-bottom: 4px">Most valuable</span>
+    <sc-for list="{{top}}" as="t" hint-placeholder-count="2">
+      <div style="display: grid; grid-template-columns: 36px 1fr auto; gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid rgba(255,255,255,.06)">
+        <span style="width: 36px; height: 36px; border-radius: 8px; background: {{t.bg}}"></span>
+        <span style="min-width: 0"><span style="display: block; font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{t.title}}</span><span style="color: #A3A09A; font-size: 12px">{{t.sub}}</span></span>
+        <span style="font-family: 'JetBrains Mono', monospace; font-weight: 700">{{t.value}}</span>
+      </div>
+    </sc-for>
+  </div>
+
+  <nav style="position: absolute; left: 12px; right: 12px; bottom: 20px; height: 64px; border-radius: 22px; background: rgba(28,30,37,.92); border: 1px solid rgba(255,255,255,.08); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center; justify-items: center">
+    <sc-for list="{{dock}}" as="d" hint-placeholder-count="5">
+      <a href="#" aria-label="{{d.label}}" style="width: {{d.size}}; height: {{d.size}}; border-radius: 16px; display: grid; place-items: center; background: {{d.bg}}; color: {{d.color}}">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="{{d.icon}}"></path></svg>
+      </a>
+    </sc-for>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#F2B84B","options":["#F2B84B","#8BD3C7","#E8707A","#9B8CFF"]},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const acc = this.props.accent ?? '#F2B84B';
+    const cover = (a, b) => 'linear-gradient(150deg,' + a + ',' + b + ')';
+    const I = {
+      scan: 'M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 8v8M11 8v8M14 8v8M17 8v8',
+      search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4',
+      plus: 'M12 5v14M5 12h14',
+      home: 'M4 11 12 4l8 7v9h-5v-6H9v6H4z',
+      grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+      heart: 'M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z',
+      chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2'
+    };
+    return {
+      accent: acc,
+      actions: [
+        { label: 'Scan barcode', icon: I.scan, bg: acc, color: '#15130E' },
+        { label: 'Search', icon: I.search, bg: '#16181E', color: '#ECE9E2' },
+        { label: 'Add by hand', icon: I.plus, bg: '#16181E', color: '#ECE9E2' }
+      ],
+      recent: [
+        { title: 'Pokémon Yellow', value: '€95', cond: 'CIB', bg: cover('#E8C13A', '#7A5A0C'), spine: '#8FAF3A' },
+        { title: 'Zelda: Majora’s Mask', value: '€160', cond: 'CIB', bg: cover('#B4482F', '#3A1209'), spine: '#2F9E58' },
+        { title: 'Pokémon Emerald', value: '€120', cond: 'Loose', bg: cover('#2FAE7A', '#0B3B2A'), spine: '#5B6CE0' },
+        { title: 'Game Boy Color', value: '€85', cond: 'Loose', bg: cover('#8E6FC4', '#2E2148'), spine: '#A36BD6' }
+      ],
+      top: [
+        { title: 'Pokémon HeartGold', sub: 'Nintendo DS · complete + Pokéwalker', value: '€260', bg: cover('#C9A13B', '#5B3A10') },
+        { title: 'Pokémon Crystal', sub: 'Game Boy Color · complete in box', value: '€210', bg: cover('#3AA6C9', '#0F3A55') }
+      ],
+      dock: [
+        { label: 'Home', icon: I.home, size: '48px', bg: 'rgba(255,255,255,.08)', color: '#ECE9E2' },
+        { label: 'Collection', icon: I.grid, size: '48px', bg: 'transparent', color: '#A3A09A' },
+        { label: 'Scan', icon: I.scan, size: '52px', bg: acc, color: '#15130E' },
+        { label: 'Wishlist', icon: I.heart, size: '48px', bg: 'transparent', color: '#A3A09A' },
+        { label: 'Market', icon: I.chart, size: '48px', bg: 'transparent', color: '#A3A09A' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,53 @@
+@model AccountPageModel
+@using Collectbl.Library.Platforms
+@{
+    var active = (string)ViewData["Tab"]!;
+    var first = Model.IsFirstAccount && active == "create";
+
+    // The shelf behind the pitch: rows of cartridges, cases and boxes in the platforms' colours, sliding slowly.
+    var platforms = Platforms.All.Where(static p => p.Key != Platforms.OtherKey).ToList();
+    const int rows = 6;
+    const int perRow = 14;
+    string[] speeds = ["90s", "72s", "104s", "80s", "96s", "68s"];
+    var shelves = Enumerable.Range(0, rows)
+        .Select(r => Enumerable.Range(0, perRow).Select(i => platforms[((r * 5) + (i * 7)) % platforms.Count]).ToList())
+        .ToList();
+}
+<aside class="au-side">
+    <div class="wall" aria-hidden="true">
+        @for (var r = 0; r < shelves.Count; r++)
+        {
+            <div class="wall-row@(r % 2 == 1 ? " back" : string.Empty)" style="--speed:@speeds[r % speeds.Length]">
+                @* Every row twice in a row: sliding by half its width loops without a seam. *@
+                @for (var copy = 0; copy < 2; copy++)
+                {
+                    foreach (var platform in shelves[r])
+                    {
+                        <div class="wall-tile @platform.Media" style="--tint:@platform.Colour"><span>@platform.Short</span></div>
+                    }
+                }
+            </div>
+        }
+    </div>
+    <div class="au-veil"></div>
+    <div class="au-copy">
+        <a class="brand big" href="/sign-in">@Icons.Logo(40)<span>Collectbl</span></a>
+        <div class="au-pitch">
+            @if (first)
+            {
+                <h2 class="rise">Set up your Collectbl.</h2>
+                <p class="rise d1">Create the first account. It becomes the admin; everyone else in the house can make their own.</p>
+            }
+            else
+            {
+                <h2 class="rise">Every cartridge, disc and console. And what it's worth.</h2>
+            }
+            <ul class="au-points stagger">
+                <li>Your games and consoles on one shelf, loose, boxed or sealed</li>
+                <li>A price guide from eBay listings, checked every day</li>
+                <li>What your collection is worth, and how it moves</li>
+            </ul>
+        </div>
+        <p class="au-foot">Self-hosted · .NET 10 · SQL Server · Docker</p>
+    </div>
+</aside>

@@ -1,0 +1,142 @@
+@model CollectionPageModel
+@using Collectbl.Library.Items
+@using Collectbl.Library.Platforms
+@{
+    Layout = "_App";
+    var wishlist = Model.IsWishlist;
+    ViewData["Title"] = wishlist ? "Wishlist" : "Collection";
+    var inTab = Model.InTab;
+    var shown = Model.Shown;
+    var total = shown.Sum(static i => i.Value ?? 0m);
+    var kinds = new (string Key, string Label, int Count)[]
+    {
+        (string.Empty, "All", inTab.Count),
+        ("games", "Games", inTab.Count(static i => i.Kind == ItemKind.Game)),
+        ("consoles", "Consoles", inTab.Count(static i => i.Kind == ItemKind.Console)),
+        ("accessories", "Accessories", inTab.Count(static i => i.Kind is ItemKind.Accessory or ItemKind.Other)),
+    };
+    var currentKind = Model.Kind switch { ItemKind.Game => "games", ItemKind.Console => "consoles", ItemKind.Accessory => "accessories", _ => string.Empty };
+    var sorts = new (string Key, string Label)[] { ("value", "Value"), ("name", "Name"), ("added", "Recently added"), ("platform", "Platform"), ("gain", "Gain"), ("year", "Year") };
+}
+
+<section class="page-head rise">
+    <div>
+        <h1>@(wishlist ? "Wishlist" : "The shelf")</h1>
+        <p class="soft">
+            @Fmt.Plural(shown.Count, wishlist ? "wanted thing" : "item", wishlist ? "wanted things" : "items")
+            @if (total > 0)
+            {
+                <text> · <b class="mono">@Fmt.Euro(total)</b> @(wishlist ? "to get them all" : "worth")</text>
+            }
+            @if (Model.Query is { } q)
+            {
+                <text> · matching “@q” <a class="link" href="@(wishlist ? "/wishlist" : "/collection")">clear</a></text>
+            }
+        </p>
+    </div>
+    <a class="btn" href="/add@(wishlist ? "?wishlist=true" : string.Empty)">@Icons.Get("plus")@(wishlist ? "Add to wishlist" : "Add item")</a>
+</section>
+
+@if (inTab.Count == 0)
+{
+    <section class="empty rise">
+        <span class="empty-ico">@Icons.Get(wishlist ? "heart" : "shelf")</span>
+        <h2>@(wishlist ? "Nothing on the wishlist yet" : "Nothing on the shelf yet")</h2>
+        <p class="soft">@(wishlist ? "Add the games you're hunting for, with the price you'd pay: Collectbl shows when the listings get there." : "Search a game, pick its platform and say what you have of it: cartridge, box, manual.")</p>
+        <a class="btn" href="/add@(wishlist ? "?wishlist=true" : string.Empty)">@Icons.Get("plus")Add something</a>
+    </section>
+}
+else
+{
+    <div class="filters rise d1">
+        <nav class="chips" aria-label="Kind">
+            @foreach (var k in kinds.Where(static k => k.Key.Length == 0 || k.Count > 0))
+            {
+                <a class="chip" href="@Model.Link(kind: k.Key)" aria-current="@(k.Key == currentKind ? "page" : null)">@k.Label <span class="chip-count">@k.Count</span></a>
+            }
+        </nav>
+        <form class="filter-form" method="get" action="@(wishlist ? "/wishlist" : "/collection")" data-autosubmit>
+            @if (currentKind.Length > 0)
+            {
+                <input type="hidden" name="kind" value="@currentKind" />
+            }
+            @if (Model.View != "grid")
+            {
+                <input type="hidden" name="view" value="@Model.View" />
+            }
+            @if (Model.Query is { } query)
+            {
+                <input type="hidden" name="q" value="@query" />
+            }
+            <label class="select">
+                <span class="sr-only">Platform</span>
+                <select name="platform">
+                    <option value="">All platforms</option>
+                    @foreach (var (platform, count) in Model.PlatformsInTab)
+                    {
+                        <option value="@platform.Key" selected="@(platform.Key == Model.Platform ? "selected" : null)">@platform.Name (@count)</option>
+                    }
+                </select>
+            </label>
+            <label class="select">
+                <span class="sr-only">Order</span>
+                <select name="sort">
+                    @foreach (var (key, label) in sorts)
+                    {
+                        <option value="@key" selected="@(key == Model.Sort ? "selected" : null)">@label</option>
+                    }
+                </select>
+            </label>
+            <noscript><button class="btn ghost small" type="submit">Show</button></noscript>
+        </form>
+        <div class="seg view-seg" aria-label="View">
+            <a href="@Model.Link(view: "grid")" aria-current="@(Model.View == "grid" ? "page" : null)" aria-label="Covers">@Icons.Get("grid")</a>
+            <a href="@Model.Link(view: "list")" aria-current="@(Model.View == "list" ? "page" : null)" aria-label="List">@Icons.Get("list")</a>
+        </div>
+    </div>
+
+    @if (shown.Count == 0)
+    {
+        <p class="soft rise">Nothing matches. <a class="link" href="@(wishlist ? "/wishlist" : "/collection")">Show everything</a></p>
+    }
+    else if (Model.View == "list")
+    {
+        <div class="table-box rise d2">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th scope="col">Name</th>
+                        <th scope="col">Platform</th>
+                        <th scope="col">Copy</th>
+                        <th scope="col" class="num">@(wishlist ? "Alert at" : "Paid")</th>
+                        <th scope="col" class="num">@(wishlist ? "Costs" : "Worth")</th>
+                        <th scope="col" class="num">@(wishlist ? "" : "Gain")</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in shown)
+                    {
+                        var gain = item.Value is { } v && item.PaidPrice is { } p ? v - p : (decimal?)null;
+                        <tr>
+                            <td><a class="row-link" href="/items/@item.Id"><partial name="_Cover" model='new CoverView(item, ShowBadge: false, Css: "mini")' /><b>@item.Name</b>@if (item.Variant is { } variant) { <small class="faint"> · @variant</small> }</a></td>
+                            <td><span class="dot-label"><i style="background:@Platforms.Get(item.PlatformKey).Colour"></i>@Platforms.Get(item.PlatformKey).Short</span></td>
+                            <td><span class="badge">@Copies.Badge(item.Completeness)</span></td>
+                            <td class="num mono">@Fmt.Euro(wishlist ? item.TargetPrice : item.PaidPrice)</td>
+                            <td class="num mono"><b>@Fmt.Euro(item.Value)</b></td>
+                            <td class="num mono @(gain is { } g ? Fmt.TrendCss(g) : string.Empty)">@(wishlist ? (item.TargetPrice is { } t && item.Value is { } c && c <= t ? "✓ under" : string.Empty) : gain is { } gg ? Fmt.SignedEuro(gg) : "—")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    else
+    {
+        <div class="shelf rise d2">
+            @foreach (var item in shown)
+            {
+                <partial name="_Card" model="item" />
+            }
+        </div>
+    }
+}

@@ -1,0 +1,136 @@
+@model ItemForm
+@using Collectbl.Library.Items
+@using Collectbl.Library.Platforms
+@{
+    // The item form: adding (Add → the form) and editing (the item page's dialog). The parts' first label follows the
+    // platform (cartridge, disc, game card, console); the alert price is for the wishlist.
+    var action = ViewData["FormAction"] as string ?? "/add";
+    var submit = ViewData["FormSubmit"] as string ?? "Add";
+    var platform = Model.PlatformKey is { } key ? Platforms.Get(key) : null;
+    var fromCatalog = Model.IgdbId is not null;
+    var conditions = new[] { ItemCondition.Mint, ItemCondition.VeryGood, ItemCondition.Good, ItemCondition.Fair, ItemCondition.Poor };
+    var regions = new[] { Region.Pal, Region.NtscU, Region.NtscJ, Region.Other };
+    var mediaWords = System.Text.Json.JsonSerializer.Serialize(Platforms.All.ToDictionary(static p => p.Key, static p => p.Media));
+}
+<form class="item-form" method="post" action="@action" data-item-form data-media="@mediaWords">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="Kind" value="@Model.Kind" />
+    <input type="hidden" name="IgdbId" value="@Model.IgdbId" />
+    <input type="hidden" name="CoverImageId" value="@Model.CoverImageId" />
+    <input type="hidden" name="Year" value="@Model.Year" />
+
+    <fieldset class="form-block">
+        <legend>@(Model.Kind switch { ItemKind.Console => "The console", ItemKind.Accessory => "The accessory", ItemKind.Other => "The thing", _ => "The game" })</legend>
+        <label class="field">
+            <span class="label">Name</span>
+            <input name="Name" value="@Model.Name" required maxlength="300" autocomplete="off" />
+            @if (fromCatalog)
+            {
+                <small class="hint">From IGDB. Change it if your copy is called something else.</small>
+            }
+        </label>
+        <div class="two">
+            <label class="field">
+                <span class="label">Platform</span>
+                <select name="PlatformKey" required data-platform>
+                    <option value="">Pick one…</option>
+                    @foreach (var family in Platforms.Families)
+                    {
+                        <optgroup label="@family">
+                            @foreach (var p in Platforms.All.Where(p => p.Family == family))
+                            {
+                                <option value="@p.Key" selected="@(p.Key == Model.PlatformKey ? "selected" : null)">@p.Name</option>
+                            }
+                        </optgroup>
+                    }
+                </select>
+            </label>
+            <label class="field">
+                <span class="label">@(Model.Kind == ItemKind.Console ? "Colour or edition" : "Edition")<small class="faint"> · optional</small></span>
+                <input name="Variant" value="@Model.Variant" maxlength="80" placeholder="@(Model.Kind == ItemKind.Console ? "Atomic Purple, Pikachu edition…" : "Player's Choice, Platinum…")" autocomplete="off" />
+            </label>
+        </div>
+        <div class="field">
+            <span class="label">Region</span>
+            <div class="seg wide-seg" role="radiogroup" aria-label="Region">
+                @foreach (var region in regions)
+                {
+                    <label><input type="radio" name="Region" value="@region" checked="@(region == Model.Region ? "checked" : null)" /><span>@Copies.Label(region)</span></label>
+                }
+            </div>
+        </div>
+    </fieldset>
+
+    <fieldset class="form-block">
+        <legend>Where it goes</legend>
+        <div class="seg wide-seg" role="radiogroup" aria-label="Where it goes">
+            <label><input type="radio" name="Status" value="Owned" checked="@(Model.Status != ItemStatus.Wishlist ? "checked" : null)" data-status /><span>@Icons.Get("shelf")On my shelf</span></label>
+            <label><input type="radio" name="Status" value="Wishlist" checked="@(Model.Status == ItemStatus.Wishlist ? "checked" : null)" data-status /><span>@Icons.Get("heart")Wishlist</span></label>
+        </div>
+    </fieldset>
+
+    <fieldset class="form-block">
+        <legend>What you have <small class="faint" data-wish-only hidden>· what you want</small></legend>
+        <div class="parts form-parts">
+            <label class="part"><input type="checkbox" name="HasItem" value="true" checked="@(Model.HasItem ? "checked" : null)" /><span class="part-ico">@Icons.Get(Model.Kind == ItemKind.Console ? "pad" : "cart")</span><span class="part-label" data-item-part>@Copies.ItemPart(Model.Kind, platform?.Media ?? "cartridge")</span><span class="part-check" aria-hidden="true">@Icons.Get("check")</span></label>
+            <label class="part"><input type="checkbox" name="HasBox" value="true" checked="@(Model.HasBox ? "checked" : null)" /><span class="part-ico">@Icons.Get("box")</span><span class="part-label">Box</span><span class="part-check" aria-hidden="true">@Icons.Get("check")</span></label>
+            <label class="part"><input type="checkbox" name="HasManual" value="true" checked="@(Model.HasManual ? "checked" : null)" /><span class="part-ico">@Icons.Get("book")</span><span class="part-label">Manual</span><span class="part-check" aria-hidden="true">@Icons.Get("check")</span></label>
+            <label class="part"><input type="checkbox" name="HasExtras" value="true" checked="@(Model.HasExtras ? "checked" : null)" /><span class="part-ico">@Icons.Get("image")</span><span class="part-label">Inserts, poster, map</span><span class="part-check" aria-hidden="true">@Icons.Get("check")</span></label>
+            <label class="part"><input type="checkbox" name="IsSealed" value="true" checked="@(Model.IsSealed ? "checked" : null)" /><span class="part-ico">@Icons.Get("sparkle")</span><span class="part-label">Still sealed</span><span class="part-check" aria-hidden="true">@Icons.Get("check")</span></label>
+        </div>
+        @* Unticked boxes send nothing: these say "false" unless the box above is ticked. *@
+        <input type="hidden" name="HasItem" value="false" />
+        <input type="hidden" name="HasBox" value="false" />
+        <input type="hidden" name="HasManual" value="false" />
+        <input type="hidden" name="HasExtras" value="false" />
+        <input type="hidden" name="IsSealed" value="false" />
+    </fieldset>
+
+    <fieldset class="form-block">
+        <legend>The details <small class="faint">· all optional</small></legend>
+        <div class="two">
+            <label class="field" data-own-only>
+                <span class="label">Price paid</span>
+                <input name="PaidPrice" value="@Model.PaidPrice" inputmode="decimal" placeholder="€" autocomplete="off" />
+            </label>
+            <label class="field" data-own-only>
+                <span class="label">Bought on</span>
+                <input name="PaidOn" type="date" value="@Model.PaidOn" max="@Clock.Today.ToString("yyyy-MM-dd")" />
+            </label>
+            <label class="field" data-wish-only hidden>
+                <span class="label">Alert price</span>
+                <input name="TargetPrice" value="@Model.TargetPrice" inputmode="decimal" placeholder="€ you'd pay" autocomplete="off" />
+            </label>
+            <label class="field">
+                <span class="label">Condition</span>
+                <select name="Condition">
+                    <option value="">Not said</option>
+                    @foreach (var condition in conditions)
+                    {
+                        <option value="@condition" selected="@(condition == Model.Condition ? "selected" : null)">@Copies.Label(condition)</option>
+                    }
+                </select>
+            </label>
+            <label class="field" data-own-only>
+                <span class="label">Bought from</span>
+                <input name="BoughtFrom" value="@Model.BoughtFrom" maxlength="80" placeholder="OLX, a flea market, CeX…" autocomplete="off" />
+            </label>
+            <label class="field" data-own-only>
+                <span class="label">Where it is</span>
+                <input name="Location" value="@Model.Location" maxlength="80" placeholder="Shelf A, row 2" autocomplete="off" />
+            </label>
+            <label class="field">
+                <span class="label">Your own value</span>
+                <input name="ManualValue" value="@Model.ManualValue" inputmode="decimal" placeholder="€ (empty: the price guide's)" autocomplete="off" />
+            </label>
+        </div>
+        <label class="field">
+            <span class="label">Notes</span>
+            <textarea name="Notes" rows="3" maxlength="1000" placeholder="Save battery replaced, label has a small tear…">@Model.Notes</textarea>
+        </label>
+    </fieldset>
+
+    <div class="form-acts">
+        <button class="btn big" type="submit">@Icons.Get("check")@submit</button>
+    </div>
+</form>
