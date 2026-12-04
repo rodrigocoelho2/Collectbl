@@ -82,6 +82,8 @@
   it up on eBay and searches the catalog with the name it finds.
 - **Consoles** from a grid of every platform, with their colour or edition (*Atomic Purple*, *Pikachu edition*);
   **accessories and anything else** by name.
+- **Import a list**: paste one thing a line (`game | Pokémon Crystal | gbc | pal | cartridge | mint | 90 | 2026-10`),
+  check it (every game is looked up in the catalog, with a picker when the name isn't the same) and add it all at once.
 - **Not in the catalog?** Add it by hand: a name and a platform are enough.
 - **One form for everything**: the platform, the region (PAL, NTSC-U, NTSC-J), shelf or wishlist, what's in the box,
   what you paid (type it any way: `9,80`, `9.80`, `€ 95`, `1.234,50`), when and where, the condition, where it's kept,

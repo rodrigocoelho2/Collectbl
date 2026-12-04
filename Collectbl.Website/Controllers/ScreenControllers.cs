@@ -3,6 +3,7 @@ using Collectbl.Library.Enums;
 using Collectbl.Library.Platforms;
 using Collectbl.Sdk;
 using Collectbl.Sdk.Models;
+using Collectbl.Website.Helpers;
 using Collectbl.Website.Model;
 using Collectbl.Website.Security;
 using Microsoft.AspNetCore.Authentication;
@@ -271,6 +272,150 @@ public sealed class AddController(CollectblClient apiClient) : WebsiteBaseContro
         }
     }
 
+    /// <summary>Add → Import list: the box to paste a list into.</summary>
+    /// <returns>The view.</returns>
+    [HttpGet("/add/import")]
+    public async Task<IActionResult> Import()
+    {
+        var page = Shell(new ImportPageModel(), AppSection.Add);
+        return await ScreenAsync("Import", page, async p => p.Source = (await Api.HealthGetAsync()).Source);
+    }
+
+    /// <summary>Reads the list and looks every game up in the catalog, to check before adding.</summary>
+    /// <param name="text">The list.</param>
+    /// <returns>The view, with what each line will add.</returns>
+    [HttpPost("/add/import/check")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ImportCheck([FromForm] string? text)
+    {
+        var page = Shell(new ImportPageModel { Text = text ?? string.Empty }, AppSection.Add);
+        return await ScreenAsync("Import", page, async p =>
+        {
+            p.Source = (await Api.HealthGetAsync()).Source;
+            var lines = ImportList.Parse(p.Text);
+            if (lines.Count == 0)
+            {
+                p.Problem = "The list is empty.";
+                return;
+            }
+
+            p.Rows = [.. lines.Select(static l => new ImportRow { Line = l })];
+            if (p.Source != CatalogSource.Igdb)
+            {
+                return;
+            }
+
+            // IGDB takes 4 requests a second: a few at a time.
+            using var gate = new SemaphoreSlim(3);
+            await Task.WhenAll(p.Rows.Where(static r => r.Line.IsValid && r.Line.Request.Kind == ItemKind.Game).Select(async row =>
+            {
+                await gate.WaitAsync();
+                try
+                {
+                    var request = row.Line.Request;
+                    var found = await Api.CatalogSearchAsync(request.Name, request.PlatformKey);
+                    row.Candidates = [.. found.Games.Take(8)];
+                    row.Pick = ImportList.BestMatch(request.Name ?? string.Empty, row.Candidates);
+                    row.Sure = row.Pick >= 0 && ImportList.Score(request.Name ?? string.Empty, row.Candidates[row.Pick].Name) >= 70;
+                }
+                catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or CollectblApiException)
+                {
+                    row.Candidates = [];
+                }
+                finally
+                {
+                    gate.Release();
+                }
+            }));
+        });
+    }
+
+    /// <summary>Back from the check to the box, with the list as it was.</summary>
+    /// <param name="text">The list.</param>
+    /// <returns>The view.</returns>
+    [HttpPost("/add/import/edit")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ImportEdit([FromForm] string? text)
+    {
+        var page = Shell(new ImportPageModel { Text = text ?? string.Empty }, AppSection.Add);
+        return await ScreenAsync("Import", page, async p => p.Source = (await Api.HealthGetAsync()).Source);
+    }
+
+    /// <summary>Adds the lines ticked, with the catalog's game picked for each.</summary>
+    /// <param name="text">The list (read again).</param>
+    /// <returns>The shelf, or the list again with the lines that failed.</returns>
+    [HttpPost("/add/import")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ImportSave([FromForm] string? text)
+    {
+        var lines = ImportList.Parse(text);
+        var added = 0;
+        var wished = 0;
+        var failed = new List<string>();
+        var problems = new List<string>();
+        foreach (var line in lines.Where(static l => l.IsValid))
+        {
+            var number = line.Number.ToString(CultureInfo.InvariantCulture);
+            if (Request.Form["include" + number] != "on")
+            {
+                continue;
+            }
+
+            var request = line.Request;
+            request.UserId = UserId;
+            if (ReadPick(Request.Form["pick" + number]) is { } pick && request.Kind == ItemKind.Game)
+            {
+                request.IgdbId = pick.Id;
+                request.Year = pick.Year;
+                request.CoverImageId = pick.Cover;
+                request.Name = pick.Name;
+            }
+
+            try
+            {
+                await Api.ItemsSaveAsync(request);
+                if (request.Status == ItemStatus.Wishlist)
+                {
+                    wished++;
+                }
+                else
+                {
+                    added++;
+                }
+            }
+            catch (CollectblApiException exception)
+            {
+                failed.Add(line.Text);
+                problems.Add($"Line {number}: {string.Join(" ", exception.ToValidationErrors().Select(static e => e.Message))}");
+            }
+            catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+            {
+                failed.Add(line.Text);
+                problems.Add($"Line {number}: {ApiUnavailableMessage}");
+            }
+        }
+
+        var done = (added, wished) switch
+        {
+            (0, 0) => "Nothing was added.",
+            (_, 0) => $"Added {Fmt.Plural(added, "thing", "things")} to the shelf.",
+            (0, _) => $"Added {Fmt.Plural(wished, "thing", "things")} to the wishlist.",
+            _ => $"Added {Fmt.Plural(added, "thing", "things")} to the shelf and {wished} to the wishlist.",
+        };
+
+        if (failed.Count == 0)
+        {
+            TempData["notice"] = done;
+            return LocalRedirect(added == 0 && wished > 0 ? "/wishlist?sort=added" : "/collection?sort=added");
+        }
+
+        // What failed comes back in the box, to fix and try again; what was added stays added.
+        var page = Shell(new ImportPageModel { Text = string.Join('\n', failed) }, AppSection.Add);
+        page.Notice = added + wished > 0 ? done : null;
+        page.Problem = string.Join(" ", problems);
+        return await ScreenAsync("Import", page, async p => p.Source = (await Api.HealthGetAsync()).Source);
+    }
+
     /// <summary>The live search of the add page.</summary>
     /// <param name="q">The text typed.</param>
     /// <param name="platform">Only games on this platform.</param>
@@ -285,6 +430,31 @@ public sealed class AddController(CollectblClient apiClient) : WebsiteBaseContro
     [HttpGet("/add/barcode")]
     public async Task<IActionResult> Barcode(string? code) =>
         Json(await CallAsync(() => Api.CatalogBarcodeAsync(code ?? string.Empty)));
+
+    /// <summary>
+    /// The catalog game an import line's picker sent: "id~year~cover~name" (empty: added by hand).
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <returns>The game, or null.</returns>
+    internal static (int Id, int? Year, string? Cover, string Name)? ReadPick(string? value)
+    {
+        var parts = (value ?? string.Empty).Split('~', 4);
+        if (parts.Length != 4 || !int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var id) || parts[3].Length == 0)
+        {
+            return null;
+        }
+
+        int? year = int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var y) ? y : null;
+        return (id, year, parts[2].Length > 0 ? parts[2] : null, parts[3]);
+    }
+
+    /// <summary>
+    /// The value of an import line's picker for a catalog game.
+    /// </summary>
+    /// <param name="game">The game.</param>
+    /// <returns>"id~year~cover~name".</returns>
+    public static string PickValue(CatalogGameDTO game) =>
+        string.Create(CultureInfo.InvariantCulture, $"{game.Id}~{game.Year}~{game.CoverImageId}~{game.Name}");
 }
 
 /// <summary>

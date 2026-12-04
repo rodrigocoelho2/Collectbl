@@ -250,3 +250,32 @@ public sealed class SettingsPageModel : AppPageModel
     /// <summary>Gets or sets every account (admins).</summary>
     public List<UserDTO> Users { get; set; } = [];
 }
+
+/// <summary>Add → Import list: the text, and once checked, what each line will add.</summary>
+public sealed class ImportPageModel : AppPageModel
+{
+    /// <summary>Gets or sets the text pasted.</summary>
+    public string Text { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets where the catalog comes from (none: no covers).</summary>
+    public CatalogSource Source { get; set; } = CatalogSource.Igdb;
+
+    /// <summary>Gets or sets the lines, once checked (null: not checked yet).</summary>
+    public List<ImportRow>? Rows { get; set; }
+}
+
+/// <summary>A line of the list, checked.</summary>
+public sealed class ImportRow
+{
+    /// <summary>Gets or sets the line.</summary>
+    public Collectbl.Website.Helpers.ImportLine Line { get; set; } = new();
+
+    /// <summary>Gets or sets the catalog's games for it (games only).</summary>
+    public List<CatalogGameDTO> Candidates { get; set; } = [];
+
+    /// <summary>Gets or sets the candidate picked (-1: added by hand, without a cover).</summary>
+    public int Pick { get; set; } = -1;
+
+    /// <summary>Gets or sets a value indicating whether the pick is a sure match (the same words).</summary>
+    public bool Sure { get; set; }
+}

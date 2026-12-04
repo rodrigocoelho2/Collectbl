@@ -14,7 +14,10 @@
         <h1>@(Model.Wishlist ? "Add to the wishlist" : "Add to the shelf")</h1>
         <p class="soft">Find it, pick the platform, say what you have of it.</p>
     </div>
-    <a class="btn ghost" href="/add@(Model.Wishlist ? string.Empty : "?wishlist=true")">@Icons.Get(Model.Wishlist ? "shelf" : "heart")@(Model.Wishlist ? "To the shelf instead" : "To the wishlist instead")</a>
+    <div class="head-actions">
+        <a class="btn ghost" href="/add/import">@Icons.Get("list")Import a list</a>
+        <a class="btn ghost" href="/add@(Model.Wishlist ? string.Empty : "?wishlist=true")">@Icons.Get(Model.Wishlist ? "shelf" : "heart")@(Model.Wishlist ? "To the shelf instead" : "To the wishlist instead")</a>
+    </div>
 </section>
 
 <section class="card add-card rise d1" data-add data-wishlist="@(Model.Wishlist ? "true" : "false")">

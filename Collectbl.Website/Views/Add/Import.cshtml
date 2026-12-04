@@ -1,0 +1,199 @@
+@model ImportPageModel
+@using Collectbl.Library.Items
+@using Collectbl.Library.Platforms
+@using Collectbl.Website.Controllers
+@{
+    Layout = "_App";
+    ViewData["Title"] = "Import a list";
+    var igdb = Model.Source == CatalogSource.Igdb;
+    const string Example = "game | Pokémon Crystal | gbc | pal | cartridge | mint | 90 | 2026-10\n"
+        + "game | Pokémon Stadium | n64 | pal | complete | very good | 20\n"
+        + "console | Game Boy Color | gbc | pal | console | very good | 65 | 2026-03 | Atomic Purple | restored\n"
+        + "console | Nintendo 64 | n64 | ntsc-j | console box | mint\n"
+        + "wishlist game | Pokémon Snap | n64 | pal | complete |  | 40";
+}
+
+<section class="page-head rise">
+    <div>
+        <h1>Import a list</h1>
+        <p class="soft">One thing a line. Check it first: every game is looked up in the catalog, for its cover.</p>
+    </div>
+    <a class="btn ghost" href="/add">@Icons.Get("plus")One at a time</a>
+</section>
+
+@if (Model.Rows is null)
+{
+    <section class="card import-card rise d1">
+        <form method="post" action="/add/import/check" class="import-form" data-import-form>
+            @Html.AntiForgeryToken()
+            <label class="field">
+                <span class="label">The list</span>
+                <textarea name="text" rows="12" spellcheck="false" placeholder="@Example" required>@Model.Text</textarea>
+            </label>
+            <div class="import-actions">
+                <button class="btn" type="submit">@Icons.Get("search")Check the list</button>
+                <span class="faint small">Up to @ImportList.MaxLines lines. Nothing is added until you confirm.</span>
+            </div>
+        </form>
+    </section>
+
+    <section class="card import-help rise d2">
+        <h2>The columns</h2>
+        <p class="mono small">@ImportList.Columns</p>
+        <dl class="import-cols">
+            <dt>type</dt><dd>game, console, accessory or other. <b>wishlist game</b> puts it on the wishlist (then <i>paid</i> is the alert price).</dd>
+            <dt>platform</dt><dd>gb, gbc, gba, ds, 3ds, n64, wii, switch, ps2, psp, vita… or the name: “Game Boy Color”, “DSi XL”, “2DS XL”, “PSP 3000”.</dd>
+            <dt>region</dt><dd>PAL (when empty), NTSC-U or NTSC-J.</dd>
+            <dt>has</dt><dd>cartridge (or disc, console) when empty; add box, manual, extras; or <b>complete</b>, or <b>sealed</b>.</dd>
+            <dt>condition</dt><dd>mint, very good, good, fair, poor, or empty.</dd>
+            <dt>paid</dt><dd>42, 67,50 or €90.</dd>
+            <dt>bought</dt><dd>2026-10, 2026-10-12 or 2026.</dd>
+            <dt>variant, notes</dt><dd>the edition or colour (Atomic Purple, Poké Ball), and anything else.</dd>
+        </dl>
+        <p class="faint small">Only type, name and platform are needed. Lines starting with # are skipped.</p>
+    </section>
+}
+else
+{
+    var rows = Model.Rows;
+    var good = rows.Count(static r => r.Line.IsValid);
+    var unsure = rows.Count(r => r.Line.IsValid && r.Line.Request.Kind == ItemKind.Game && igdb && !r.Sure);
+    <form method="post" action="/add/import" class="import-check rise d1" data-import-form>
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="text" value="@Model.Text" />
+
+        <div class="import-summary">
+            <p>
+                <span><b>@Fmt.Plural(good, "line", "lines")</b> ready@(rows.Count > good ? $", {rows.Count - good} with a problem (left out)" : string.Empty).</span>
+                @if (unsure > 0)
+                {
+                    <span class="warn-text">@Fmt.Plural(unsure, "game needs", "games need") a look: the catalog's name isn't the same.</span>
+                }
+                @if (!igdb)
+                {
+                    <span class="faint">There's no catalog here: games go in without covers.</span>
+                }
+            </p>
+            <div class="import-actions">
+                <button class="btn ghost" type="submit" formaction="/add/import/edit" formnovalidate>@Icons.Get("edit")Change the list</button>
+                <button class="btn" type="submit" @(good == 0 ? "disabled" : null)>@Icons.Get("check")Add @Fmt.Plural(good, "thing", "things")</button>
+            </div>
+        </div>
+
+        <ol class="import-rows">
+            @foreach (var row in rows)
+            {
+                var r = row.Line.Request;
+                var n = row.Line.Number.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                var platform = Platforms.Get(r.PlatformKey);
+                var pick = row.Pick >= 0 && row.Pick < row.Candidates.Count ? row.Candidates[row.Pick] : null;
+                var completeness = Copies.Of(r.HasItem, r.HasBox, r.HasManual, r.IsSealed);
+                var cls = !row.Line.IsValid ? "bad" : r.Kind == ItemKind.Game && igdb && !row.Sure ? "unsure" : "ok";
+                <li class="import-row @cls" data-import-row>
+                    <label class="import-tick">
+                        <input type="checkbox" name="include@(n)" @(row.Line.IsValid ? "checked" : "disabled") />
+                        <span class="sr-only">Add line @n</span>
+                    </label>
+                    <span class="import-thumb" style="--tint:@platform.Colour" data-import-thumb>
+                        @if (pick?.CoverImageId is { } cover)
+                        {
+                            <img src="@Igdb.Url(cover, Igdb.CoverSmall)" alt="" loading="lazy" />
+                        }
+                        else
+                        {
+                            <i>@platform.Short</i>
+                        }
+                    </span>
+                    <div class="import-what">
+                        <p class="import-name">
+                            <b>@(pick?.Name ?? r.Name)</b>
+                            @if (r.Status == ItemStatus.Wishlist)
+                            {
+                                <span class="tag">wishlist</span>
+                            }
+                        </p>
+                        <p class="faint small">
+                            @platform.Short · @Copies.Label(r.Region)
+                            · @(r.Kind == ItemKind.Game ? Copies.Label(completeness) : completeness switch
+                            {
+                                Completeness.Loose => r.Kind == ItemKind.Console ? "Console only" : "Loose",
+                                Completeness.Sealed => "New, sealed",
+                                Completeness.Boxed or Completeness.Complete => "With its box",
+                                _ => Copies.Label(completeness),
+                            })
+                            @if (r.Condition is { } condition)
+                            {
+                                <text> · @Copies.Label(condition)</text>
+                            }
+                            @if (r.Variant is { } variant)
+                            {
+                                <text> · @variant</text>
+                            }
+                            @if (r.PaidPrice is { } paid)
+                            {
+                                <text> · paid @Fmt.Euro(paid)</text>
+                            }
+                            @if (r.TargetPrice is { } target)
+                            {
+                                <text> · alert at @Fmt.Euro(target)</text>
+                            }
+                            @if (r.PaidOn is { } on)
+                            {
+                                <text> · @on.ToString("MMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("en-GB"))</text>
+                            }
+                        </p>
+                        @if (!row.Line.IsValid)
+                        {
+                            <p class="import-err small">Line @n: @string.Join(" ", row.Line.Errors)</p>
+                        }
+                        else if (r.Kind == ItemKind.Game && igdb)
+                        {
+                            <label class="select import-pick">
+                                <span class="sr-only">Catalog game for line @n</span>
+                                <select name="pick@(n)" data-import-pick>
+                                    @for (var i = 0; i < row.Candidates.Count; i++)
+                                    {
+                                        var c = row.Candidates[i];
+                                        <option value="@AddController.PickValue(c)" data-cover="@(c.CoverImageId is { } id ? Igdb.Url(id, Igdb.CoverSmall) : string.Empty)" selected="@(i == row.Pick ? "selected" : null)">@c.Name@(c.Year is { } y ? $" ({y})" : string.Empty)</option>
+                                    }
+                                    <option value="" selected="@(row.Pick < 0 ? "selected" : null)">“@r.Name”, by hand (no cover)</option>
+                                </select>
+                            </label>
+                        }
+                    </div>
+                </li>
+            }
+        </ol>
+    </form>
+}
+
+<script>
+    (function () {
+        document.querySelectorAll("[data-import-pick]").forEach(function (select) {
+            select.addEventListener("change", function () {
+                var row = select.closest("[data-import-row]");
+                var thumb = row.querySelector("[data-import-thumb]");
+                var name = row.querySelector(".import-name b");
+                var option = select.options[select.selectedIndex];
+                var src = option.getAttribute("data-cover");
+                var img = thumb.querySelector("img");
+                if (src) {
+                    if (!img) { img = document.createElement("img"); img.alt = ""; thumb.textContent = ""; thumb.appendChild(img); }
+                    img.src = src;
+                } else if (img) {
+                    img.remove();
+                }
+                var parts = option.value.split("~");
+                if (parts.length === 4) { name.textContent = parts[3]; }
+                row.classList.remove("unsure");
+                row.classList.add("ok");
+            });
+        });
+        document.querySelectorAll("[data-import-form]").forEach(function (form) {
+            form.addEventListener("submit", function (e) {
+                var b = e.submitter || form.querySelector("button[type=submit]");
+                if (b) { b.classList.add("busy"); }
+            });
+        });
+    })();
+</script>
