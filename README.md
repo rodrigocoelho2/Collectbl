@@ -144,7 +144,7 @@ Collectbl joins the other apps on Prometheus: its own folder next to them, the *
 stack** managed by `apps.sh`. Run these over SSH.
 
 **The quick way**: clone it next to the other apps and run the setup script. It writes the `.env` (the sa password
-from `shared-sql`, new random keys, and the IGDB credentials from Ludex's `.env` when it's there), builds on the NAS,
+from `shared-sql`, new random keys, and the IGDB and Discord credentials from Ludex's `.env` when it's there), builds on the NAS,
 adds Collectbl to `apps.py`, creates the Portainer stack, checks the database and the `collectbl` login (and that it
 can't open the other apps' databases), and adds a Collectbl card to Homepage.
 

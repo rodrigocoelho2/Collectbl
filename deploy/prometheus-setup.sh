@@ -68,6 +68,10 @@ IGDB_CLIENT_SECRET=$(get IGDB_CLIENT_SECRET "$SELF/Ludex/.env")
 # eBay (https://developer.ebay.com → Application Keys → Production): App ID e Cert ID, para o guia de preços.
 EBAY_CLIENT_ID=
 EBAY_CLIENT_SECRET=
+
+# Discord: a mesma aplicação do Ludex. Acrescenta o redirect do Collectbl no Discord Developer Portal → OAuth2.
+DISCORD_CLIENT_ID=$(get DISCORD_CLIENT_ID "$SELF/Ludex/.env")
+DISCORD_CLIENT_SECRET=$(get DISCORD_CLIENT_SECRET "$SELF/Ludex/.env")
 EOF
   ok ".env criado"
 fi
