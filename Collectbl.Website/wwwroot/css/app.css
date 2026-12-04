@@ -116,7 +116,7 @@ code { font-family: var(--mono); font-size: .86em; background: var(--bg-deep); b
 .field { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
 .field .label, .label { font-size: 13px; font-weight: 600; color: var(--soft); }
 .field .hint { font-size: 12.5px; color: var(--faint); }
-input:not([type=checkbox]):not([type=radio]), select, textarea {
+input:where(:not([type=checkbox]):not([type=radio])), select, textarea {
     width: 100%; min-height: 46px; padding: 11px 14px; border-radius: 12px; border: 1px solid var(--line-2);
     background: var(--bg-deep); color: var(--text); outline: none; transition: border-color .2s ease, box-shadow .2s ease;
 }

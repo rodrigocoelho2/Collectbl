@@ -256,7 +256,7 @@ public sealed class AccountController(
 
             await DiscordAuthentication.ForgetAsync(HttpContext);
             await CollectblAuthentication.SignInAsync(HttpContext, user, true, options.Value.RememberDays);
-            return LocalRedirect(model.ReturnUrl == "/" ? "/discover" : model.ReturnUrl);
+            return LocalRedirect(SafeReturnUrl(model.ReturnUrl));
         }
         catch (CollectblApiException exception) when (exception.StatusCode == System.Net.HttpStatusCode.BadRequest)
         {
@@ -339,7 +339,7 @@ public sealed class AccountController(
                 logger.LogInformation("Account {UserName} created ({Role})", user.UserName, user.Role);
 
             await CollectblAuthentication.SignInAsync(HttpContext, user, remember, options.Value.RememberDays);
-            return LocalRedirect(model.ReturnUrl == "/" ? "/discover" : model.ReturnUrl);
+            return LocalRedirect(SafeReturnUrl(model.ReturnUrl));
         }
         catch (CollectblApiException exception) when (exception.StatusCode == System.Net.HttpStatusCode.BadRequest)
         {
