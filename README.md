@@ -149,12 +149,12 @@ adds Collectbl to `apps.py`, creates the Portainer stack, checks the database an
 can't open the other apps' databases), and adds a Collectbl card to Homepage.
 
 ```bash
-cd /volume3/docker/self-hosted
+cd /volume1/docker/apps
 git clone https://github.com/rodrigocoelho2/Collectbl.git Collectbl
 sudo bash Collectbl/deploy/prometheus-setup.sh
 ```
 
-The script finds the folders from where the clone is, so it works the same under `/volume1/docker`. Then put the eBay
+The script finds the folders from where the clone is, so it works under `/volume1` or `/volume3`. Then put the eBay
 keys in `.env` (see [the price guide](#the-price-guide-ebay)) and update.
 
 **By hand**
@@ -162,7 +162,7 @@ keys in `.env` (see [the price guide](#the-price-guide-ebay)) and update.
 1. **Get the code and fill in `.env`**
 
    ```bash
-   cd /volume3/docker/self-hosted
+   cd /volume1/docker/apps
    git clone https://github.com/rodrigocoelho2/Collectbl.git Collectbl
    cd Collectbl
    cp .env.example .env
@@ -185,7 +185,7 @@ keys in `.env` (see [the price guide](#the-price-guide-ebay)) and update.
 
 3. **Add it to `apps.py` and create the stack**
 
-   In `/volume3/docker/_scripts/apps/apps.py`, add one line to `APPS`:
+   In `/volume1/docker/_scripts/apps/apps.py`, add one line to `APPS`:
 
    ```python
        "collectbl":  ("Collectbl",  "collectbl"),
@@ -194,7 +194,7 @@ keys in `.env` (see [the price guide](#the-price-guide-ebay)) and update.
    then:
 
    ```bash
-   sudo bash /volume3/docker/_scripts/apps/apps.sh migrar collectbl
+   sudo bash /volume1/docker/_scripts/apps/apps.sh migrar collectbl
    ```
 
    The stack comes up in Portainer: `collectbl-db-deploy` runs once and exits (database and login), then
@@ -208,7 +208,7 @@ keys in `.env` (see [the price guide](#the-price-guide-ebay)) and update.
 **Updating** after a push to `main`:
 
 ```bash
-sudo bash /volume3/docker/_scripts/apps/apps.sh atualizar collectbl
+sudo bash /volume1/docker/_scripts/apps/apps.sh atualizar collectbl
 ```
 
 It pulls, builds on the NAS, redeploys the stack (db-deploy applies any schema change) and cleans old images. If the

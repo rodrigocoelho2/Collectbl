@@ -4,9 +4,9 @@
 #   checks (database, collectbl login, website) → Homepage card.
 # Safe to run again: what's already done is kept (the .env, the apps.py line, the Homepage card).
 #
-#   sudo bash /volume3/docker/self-hosted/Collectbl/deploy/prometheus-setup.sh
-# The folders are found from where the clone is (…/docker/self-hosted/Collectbl, or …/docker/apps/Collectbl on a NAS
-# whose docker share moved), so the script works on /volume1 as well as /volume3.
+#   sudo bash /volume1/docker/apps/Collectbl/deploy/prometheus-setup.sh
+# The folders are found from where the clone is (…/docker/apps/Collectbl, or …/docker/self-hosted/Collectbl on an older
+# layout), so the script works on /volume1 as well as /volume3.
 set -u
 APP=$(cd "$(dirname "$0")/.." && pwd)
 SELF=$(dirname "$APP")
@@ -14,7 +14,8 @@ ROOT=$(dirname "$SELF")
 SHARED=$SELF/shared-sql/.env
 APPS_PY=$ROOT/_scripts/apps/apps.py
 APPS_SH=$ROOT/_scripts/apps/apps.sh
-HOMEPAGE=$ROOT/homepage
+HOMEPAGE=$ROOT/dashboard/homepage
+[ -d "$HOMEPAGE" ] || HOMEPAGE=$ROOT/homepage
 PORT=5102
 
 ok()   { echo "   OK  $*"; }
@@ -149,14 +150,15 @@ add_card() {
   [ -f "$f" ] || return 0
   if grep -q -- '- Collectbl:' "$f"; then ok "$(basename "$(dirname "$f")")/services.yaml já tem o Collectbl"; return 0; fi
   cp "$f" "$f.bak-$(date +%Y%m%d%H%M%S)"
-  python3 - "$f" <<'PY' || { echo "   (não encontrei o cartão do Obol em $1: acrescenta o Collectbl à mão)"; return 0; }
+  python3 - "$f" <<'PY' || { echo "   (não encontrei o cartão do Ludex nem do Obol em $1: acrescenta o Collectbl à mão)"; return 0; }
 import re, sys
 p = sys.argv[1]; s = open(p).read()
-m = re.search(r'^( +)- Obol:\n((?:\1 +[^\n]*\n)+)', s, re.M)
+m = re.search(r'^( +)- Ludex:\n((?:\1 +[^\n]*\n)+)', s, re.M) or re.search(r'^( +)- Obol:\n((?:\1 +[^\n]*\n)+)', s, re.M)
 if not m: sys.exit(1)
 i, j = m.group(1), m.group(1) + "    "
+server = f"{j}server: prometheus\n" if "server: prometheus" in m.group(2) else ""
 card = (f"\n{i}- Collectbl:\n{j}icon: mdi-nintendo-game-boy-#f2b84b\n{j}href: http://{{{{HOMEPAGE_VAR_NAS}}}}:5102\n"
-        f"{j}description: Coleção de jogos e consolas, e quanto vale\n{j}container: collectbl-website\n")
+        f"{j}description: Coleção de jogos e consolas, e quanto vale\n{server}{j}container: collectbl-website\n")
 end = m.end()
 s = s[:end] + card + s[end:]
 open(p, "w").write(s)
