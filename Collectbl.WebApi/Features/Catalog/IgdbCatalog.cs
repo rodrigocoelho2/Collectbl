@@ -33,6 +33,12 @@ internal sealed class IgdbCatalog(
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
+    // IGDB takes 4 requests a second for each Client ID: one every 260 ms, for the whole process.
+    private static readonly SemaphoreSlim PaceGate = new(1, 1);
+    private static readonly TimeSpan PaceGap = TimeSpan.FromMilliseconds(260);
+    private static long _nextSlot;
+    private const int BusyRetries = 3;
+
     private readonly SemaphoreSlim _tokenGate = new(1, 1);
     private string? _token;
     private DateTimeOffset _tokenExpiresAt;
@@ -85,9 +91,12 @@ internal sealed class IgdbCatalog(
 
     private async Task<List<T>> QueryAsync<T>(string endpoint, string body, CancellationToken cancellationToken)
     {
-        for (var attempt = 1; attempt <= 2; attempt++)
+        var newToken = false;
+        var busy = 0;
+        while (true)
         {
-            var token = await TokenAsync(forceNew: attempt > 1, cancellationToken);
+            var token = await TokenAsync(forceNew: newToken, cancellationToken);
+            await PaceAsync(cancellationToken);
             using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(new Uri(options.Value.IgdbUrl), endpoint))
             {
                 Content = new StringContent(body, Encoding.UTF8, "text/plain"),
@@ -107,9 +116,19 @@ internal sealed class IgdbCatalog(
 
             using (response)
             {
-                if (response.StatusCode == HttpStatusCode.Unauthorized && attempt == 1)
+                if (response.StatusCode == HttpStatusCode.Unauthorized && !newToken)
                 {
-                    continue;   // the token was revoked or expired early: get a new one and try once more
+                    newToken = true;   // the token was revoked or expired early: get a new one and try once more
+                    continue;
+                }
+
+                if (response.StatusCode == HttpStatusCode.TooManyRequests && busy < BusyRetries)
+                {
+                    // Over the 4 a second (another app on the same Client ID, say): wait a little and try again.
+                    busy++;
+                    var wait = response.Headers.RetryAfter?.Delta ?? TimeSpan.FromMilliseconds(500 * busy);
+                    await Task.Delay(wait > TimeSpan.FromSeconds(5) ? TimeSpan.FromSeconds(5) : wait, cancellationToken);
+                    continue;
                 }
 
                 if (!response.IsSuccessStatusCode)
@@ -123,7 +142,28 @@ internal sealed class IgdbCatalog(
             }
         }
 
-        throw new CatalogUnavailableException("IGDB refused the Twitch token");
+    }
+
+    // Waits for this request's turn, so the whole process stays under IGDB's 4 requests a second.
+    private static async Task PaceAsync(CancellationToken cancellationToken)
+    {
+        await PaceGate.WaitAsync(cancellationToken);
+        try
+        {
+            var now = Environment.TickCount64;
+            var next = Interlocked.Read(ref _nextSlot);
+            if (next > now)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(next - now), cancellationToken);
+                now = next;
+            }
+
+            Interlocked.Exchange(ref _nextSlot, now + (long)PaceGap.TotalMilliseconds);
+        }
+        finally
+        {
+            PaceGate.Release();
+        }
     }
 
     private async Task<string> TokenAsync(bool forceNew, CancellationToken cancellationToken)

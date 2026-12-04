@@ -278,4 +278,36 @@ public sealed class ImportRow
 
     /// <summary>Gets or sets a value indicating whether the pick is a sure match (the same words).</summary>
     public bool Sure { get; set; }
+
+    /// <summary>Gets or sets why the catalog has nothing for it, when it didn't answer.</summary>
+    public string? Problem { get; set; }
+}
+
+/// <summary>Add → Find covers: the games without a cover, each with the catalog's games to pick from.</summary>
+public sealed class CoversPageModel : AppPageModel
+{
+    /// <summary>Gets or sets where the catalog comes from (none: nothing to look up).</summary>
+    public CatalogSource Source { get; set; } = CatalogSource.Igdb;
+
+    /// <summary>Gets or sets the games without a cover.</summary>
+    public List<CoverRow> Rows { get; set; } = [];
+}
+
+/// <summary>A game without a cover, and what the catalog found for it.</summary>
+public sealed class CoverRow
+{
+    /// <summary>Gets or sets the item.</summary>
+    public ItemDTO Item { get; set; } = new();
+
+    /// <summary>Gets or sets the catalog's games for it.</summary>
+    public List<CatalogGameDTO> Candidates { get; set; } = [];
+
+    /// <summary>Gets or sets the candidate picked (-1: leave it as it is).</summary>
+    public int Pick { get; set; } = -1;
+
+    /// <summary>Gets or sets a value indicating whether the pick is a sure match.</summary>
+    public bool Sure { get; set; }
+
+    /// <summary>Gets or sets why the catalog has nothing for it, when it didn't answer.</summary>
+    public string? Problem { get; set; }
 }

@@ -8,6 +8,7 @@
     var inTab = Model.InTab;
     var shown = Model.Shown;
     var total = shown.Sum(static i => i.Value ?? 0m);
+    var noCover = Model.Collection.Items.Count(static i => i.Kind == ItemKind.Game && string.IsNullOrEmpty(i.CoverImageId));
     var kinds = new (string Key, string Label, int Count)[]
     {
         (string.Empty, "All", inTab.Count),
@@ -31,6 +32,10 @@
             @if (Model.Query is { } q)
             {
                 <text> · matching “@q” <a class="link" href="@(wishlist ? "/wishlist" : "/collection")">clear</a></text>
+            }
+            @if (noCover > 0)
+            {
+                <text> · <a class="link" href="/add/covers">@Fmt.Plural(noCover, "game", "games") without a cover</a></text>
             }
         </p>
     </div>

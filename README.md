@@ -84,6 +84,8 @@
   **accessories and anything else** by name.
 - **Import a list**: paste one thing a line (`game | Pokémon Crystal | gbc | pal | cartridge | mint | 90 | 2026-10`),
   check it (every game is looked up in the catalog, with a picker when the name isn't the same) and add it all at once.
+- **Find covers**: every game without a cover (added by hand, or when IGDB was busy), looked up again by its name and
+  platform, to pick the right one and fix them all at once.
 - **Not in the catalog?** Add it by hand: a name and a platform are enough.
 - **One form for everything**: the platform, the region (PAL, NTSC-U, NTSC-J), shelf or wishlist, what's in the box,
   what you paid (type it any way: `9,80`, `9.80`, `€ 95`, `1.234,50`), when and where, the condition, where it's kept,

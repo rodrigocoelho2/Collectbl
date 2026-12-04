@@ -305,8 +305,8 @@ public sealed class AddController(CollectblClient apiClient) : WebsiteBaseContro
                 return;
             }
 
-            // IGDB takes 4 requests a second: a few at a time.
-            using var gate = new SemaphoreSlim(3);
+            // The WebApi keeps IGDB under its 4 requests a second; two at a time keeps the queue short.
+            using var gate = new SemaphoreSlim(2);
             await Task.WhenAll(p.Rows.Where(static r => r.Line.IsValid && r.Line.Request.Kind == ItemKind.Game).Select(async row =>
             {
                 await gate.WaitAsync();
@@ -315,12 +315,14 @@ public sealed class AddController(CollectblClient apiClient) : WebsiteBaseContro
                     var request = row.Line.Request;
                     var found = await Api.CatalogSearchAsync(request.Name, request.PlatformKey);
                     row.Candidates = [.. found.Games.Take(8)];
+                    row.Problem = found.Problem;
                     row.Pick = ImportList.BestMatch(request.Name ?? string.Empty, row.Candidates);
                     row.Sure = row.Pick >= 0 && ImportList.Score(request.Name ?? string.Empty, row.Candidates[row.Pick].Name) >= 70;
                 }
                 catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or CollectblApiException)
                 {
                     row.Candidates = [];
+                    row.Problem = ApiUnavailableMessage;
                 }
                 finally
                 {
@@ -414,6 +416,111 @@ public sealed class AddController(CollectblClient apiClient) : WebsiteBaseContro
         page.Notice = added + wished > 0 ? done : null;
         page.Problem = string.Join(" ", problems);
         return await ScreenAsync("Import", page, async p => p.Source = (await Api.HealthGetAsync()).Source);
+    }
+
+    /// <summary>Add → Find covers: every game without a cover, looked up in the catalog by its name and platform.</summary>
+    /// <returns>The view.</returns>
+    [HttpGet("/add/covers")]
+    public async Task<IActionResult> Covers()
+    {
+        var page = Shell(new CoversPageModel(), AppSection.Add);
+        return await ScreenAsync("Covers", page, async p =>
+        {
+            p.Source = (await Api.HealthGetAsync()).Source;
+            var items = (await Api.ItemsListAsync(UserId)).Items;
+            p.Rows = [.. items
+                .Where(static i => i.Kind == ItemKind.Game && string.IsNullOrEmpty(i.CoverImageId))
+                .OrderBy(static i => Platforms.All.ToList().IndexOf(Platforms.Get(i.PlatformKey)))
+                .ThenBy(static i => i.Name, StringComparer.OrdinalIgnoreCase)
+                .Select(static i => new CoverRow { Item = i })];
+            if (p.Source != CatalogSource.Igdb)
+            {
+                return;
+            }
+
+            using var gate = new SemaphoreSlim(2);
+            await Task.WhenAll(p.Rows.Select(async row =>
+            {
+                await gate.WaitAsync();
+                try
+                {
+                    var found = await Api.CatalogSearchAsync(row.Item.Name, row.Item.PlatformKey);
+                    row.Problem = found.Problem;
+                    row.Candidates = [.. found.Games.Where(static g => !string.IsNullOrEmpty(g.CoverImageId)).Take(8)];
+                    row.Pick = ImportList.BestMatch(row.Item.Name, row.Candidates);
+                    row.Sure = row.Pick >= 0 && ImportList.Score(row.Item.Name, row.Candidates[row.Pick].Name) >= 70;
+                }
+                catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or CollectblApiException)
+                {
+                    row.Problem = ApiUnavailableMessage;
+                }
+                finally
+                {
+                    gate.Release();
+                }
+            }));
+        });
+    }
+
+    /// <summary>Gives each game ticked the catalog's game picked for it: its name, year and cover.</summary>
+    /// <returns>The shelf, or the page again with what failed.</returns>
+    [HttpPost("/add/covers")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CoversSave()
+    {
+        List<ItemDTO> items;
+        try
+        {
+            items = (await Api.ItemsListAsync(UserId)).Items;
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or CollectblApiException)
+        {
+            TempData["problem"] = ApiUnavailableMessage;
+            return LocalRedirect("/add/covers");
+        }
+
+        var fixedCount = 0;
+        var problems = new List<string>();
+        foreach (var item in items.Where(static i => i.Kind == ItemKind.Game))
+        {
+            var id = item.Id.ToString(CultureInfo.InvariantCulture);
+            if (Request.Form["include" + id] != "on" || ReadPick(Request.Form["pick" + id]) is not { } pick)
+            {
+                continue;
+            }
+
+            var request = ItemForm.From(item).ToRequest(UserId, item.Id);
+            request.IgdbId = pick.Id;
+            request.Year = pick.Year;
+            request.CoverImageId = pick.Cover;
+            request.Name = pick.Name;
+            try
+            {
+                await Api.ItemsSaveAsync(request);
+                fixedCount++;
+            }
+            catch (CollectblApiException exception)
+            {
+                problems.Add($"{item.Name}: {string.Join(" ", exception.ToValidationErrors().Select(static e => e.Message))}");
+            }
+            catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+            {
+                problems.Add($"{item.Name}: {ApiUnavailableMessage}");
+            }
+        }
+
+        if (fixedCount > 0)
+        {
+            TempData["notice"] = $"{Fmt.Plural(fixedCount, "game has", "games have")} {(fixedCount == 1 ? "its" : "their")} cover now.";
+        }
+
+        if (problems.Count > 0)
+        {
+            TempData["problem"] = string.Join(" ", problems);
+            return LocalRedirect("/add/covers");
+        }
+
+        return LocalRedirect(fixedCount > 0 ? "/collection?sort=added" : "/add/covers");
     }
 
     /// <summary>The live search of the add page.</summary>

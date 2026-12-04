@@ -1,0 +1,138 @@
+@model CoversPageModel
+@using Collectbl.Library.Items
+@using Collectbl.Library.Platforms
+@using Collectbl.Website.Controllers
+@{
+    Layout = "_App";
+    ViewData["Title"] = "Find covers";
+    var rows = Model.Rows;
+    var found = rows.Count(static r => r.Pick >= 0);
+    var unsure = rows.Count(static r => r.Pick >= 0 && !r.Sure);
+    var busy = rows.Count(static r => r.Problem is not null);
+}
+
+<section class="page-head rise">
+    <div>
+        <h1>Find covers</h1>
+        <p class="soft">The games without a cover, looked up in the catalog by their name and platform. Pick the right one and it brings its cover, name and year.</p>
+    </div>
+    <div class="head-actions">
+        <a class="btn ghost" href="/add/import">@Icons.Get("list")Import a list</a>
+    </div>
+</section>
+
+@if (rows.Count == 0)
+{
+    <section class="card import-card rise d1">
+        <p><b>Every game has its cover.</b></p>
+        <p class="faint small">Games added by hand, or when the catalog didn't answer, show up here to fix.</p>
+    </section>
+}
+else if (Model.Source != CatalogSource.Igdb)
+{
+    <section class="card import-card rise d1">
+        <p><b>@Fmt.Plural(rows.Count, "game has", "games have") no cover</b>, but there's no catalog here to look them up in.</p>
+        <p class="faint small">Put the IGDB Client ID and Secret in the .env file and update the app.</p>
+    </section>
+}
+else
+{
+    <form method="post" action="/add/covers" class="import-check rise d1" data-import-form>
+        @Html.AntiForgeryToken()
+        <div class="import-summary">
+            <p>
+                <span><b>@Fmt.Plural(rows.Count, "game", "games")</b> without a cover; found @found.</span>
+                @if (unsure > 0)
+                {
+                    <span class="warn-text">@Fmt.Plural(unsure, "needs", "need") a look: the catalog's name isn't the same.</span>
+                }
+                @if (busy > 0)
+                {
+                    <span class="faint">The catalog didn't answer for @busy: open this page again in a minute for those.</span>
+                }
+            </p>
+            <div class="import-actions">
+                <button class="btn" type="submit" @(found == 0 ? "disabled" : null)>@Icons.Get("check")Use these covers</button>
+            </div>
+        </div>
+
+        <ol class="import-rows">
+            @foreach (var row in rows)
+            {
+                var item = row.Item;
+                var id = item.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                var platform = Platforms.Get(item.PlatformKey);
+                var pick = row.Pick >= 0 && row.Pick < row.Candidates.Count ? row.Candidates[row.Pick] : null;
+                var cls = pick is null ? "bad" : row.Sure ? "ok" : "unsure";
+                <li class="import-row @cls" data-import-row>
+                    <label class="import-tick">
+                        <input type="checkbox" name="include@(id)" @(pick is not null ? "checked" : null) @(row.Candidates.Count == 0 ? "disabled" : null) />
+                        <span class="sr-only">Use a cover for @item.Name</span>
+                    </label>
+                    <span class="import-thumb" style="--tint:@platform.Colour" data-import-thumb>
+                        @if (pick?.CoverImageId is { } cover)
+                        {
+                            <img src="@Igdb.Url(cover, Igdb.CoverSmall)" alt="" loading="lazy" />
+                        }
+                        else
+                        {
+                            <i>@platform.Short</i>
+                        }
+                    </span>
+                    <div class="import-what">
+                        <p class="import-name"><b>@item.Name</b></p>
+                        <p class="faint small">@platform.Short · @Copies.Label(item.Region) · <a href="/items/@id">open</a></p>
+                        @if (row.Candidates.Count == 0)
+                        {
+                            <p class="import-err small">@(row.Problem ?? "The catalog has nothing with a cover for this name on this platform: change the name on its page, or leave it.")</p>
+                        }
+                        else
+                        {
+                            <label class="select import-pick">
+                                <span class="sr-only">Catalog game for @item.Name</span>
+                                <select name="pick@(id)" data-import-pick data-keep-name>
+                                    @for (var i = 0; i < row.Candidates.Count; i++)
+                                    {
+                                        var c = row.Candidates[i];
+                                        <option value="@AddController.PickValue(c)" data-cover="@(c.CoverImageId is { } cid ? Igdb.Url(cid, Igdb.CoverSmall) : string.Empty)" selected="@(i == row.Pick ? "selected" : null)">@c.Name@(c.Year is { } y ? $" ({y})" : string.Empty)</option>
+                                    }
+                                    <option value="" selected="@(row.Pick < 0 ? "selected" : null)">Leave it as it is</option>
+                                </select>
+                            </label>
+                        }
+                    </div>
+                </li>
+            }
+        </ol>
+    </form>
+}
+
+<script>
+    (function () {
+        document.querySelectorAll("[data-import-pick]").forEach(function (select) {
+            select.addEventListener("change", function () {
+                var row = select.closest("[data-import-row]");
+                var thumb = row.querySelector("[data-import-thumb]");
+                var tick = row.querySelector(".import-tick input");
+                var option = select.options[select.selectedIndex];
+                var src = option.getAttribute("data-cover");
+                var img = thumb.querySelector("img");
+                if (src) {
+                    if (!img) { img = document.createElement("img"); img.alt = ""; thumb.textContent = ""; thumb.appendChild(img); }
+                    img.src = src;
+                } else if (img) {
+                    img.remove();
+                }
+                tick.checked = option.value !== "";
+                row.classList.remove("unsure", "bad", "ok");
+                row.classList.add(option.value !== "" ? "ok" : "bad");
+            });
+        });
+        document.querySelectorAll("[data-import-form]").forEach(function (form) {
+            form.addEventListener("submit", function (e) {
+                var b = e.submitter || form.querySelector("button[type=submit]");
+                if (b) { b.classList.add("busy"); }
+            });
+        });
+    })();
+</script>

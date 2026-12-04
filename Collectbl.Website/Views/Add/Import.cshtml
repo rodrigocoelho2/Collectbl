@@ -18,7 +18,10 @@
         <h1>Import a list</h1>
         <p class="soft">One thing a line. Check it first: every game is looked up in the catalog, for its cover.</p>
     </div>
-    <a class="btn ghost" href="/add">@Icons.Get("plus")One at a time</a>
+    <div class="head-actions">
+        <a class="btn ghost" href="/add/covers">@Icons.Get("image")Find covers</a>
+        <a class="btn ghost" href="/add">@Icons.Get("plus")One at a time</a>
+    </div>
 </section>
 
 @if (Model.Rows is null)
@@ -145,6 +148,10 @@ else
                         @if (!row.Line.IsValid)
                         {
                             <p class="import-err small">Line @n: @string.Join(" ", row.Line.Errors)</p>
+                        }
+                        else if (r.Kind == ItemKind.Game && igdb && row.Candidates.Count == 0)
+                        {
+                            <p class="import-err small">@(row.Problem is { } problem ? $"The catalog didn't answer ({problem}): check the list again, or it goes in without a cover." : "Nothing in the catalog for this name on this platform: it goes in without a cover.")</p>
                         }
                         else if (r.Kind == ItemKind.Game && igdb)
                         {
