@@ -313,11 +313,8 @@ public sealed class AddController(CollectblClient apiClient) : WebsiteBaseContro
                 try
                 {
                     var request = row.Line.Request;
-                    var found = await Api.CatalogSearchAsync(request.Name, request.PlatformKey);
-                    row.Candidates = [.. found.Games.Take(8)];
-                    row.Problem = found.Problem;
-                    row.Pick = ImportList.BestMatch(request.Name ?? string.Empty, row.Candidates);
-                    row.Sure = row.Pick >= 0 && ImportList.Score(request.Name ?? string.Empty, row.Candidates[row.Pick].Name) >= 70;
+                    (row.Candidates, row.Problem) = await LookUpAsync(request.Name ?? string.Empty, request.PlatformKey ?? Platforms.OtherKey, needCover: false);
+                    (row.Pick, row.Sure) = ImportList.Match(request.Name ?? string.Empty, row.Candidates);
                 }
                 catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or CollectblApiException)
                 {
@@ -444,11 +441,8 @@ public sealed class AddController(CollectblClient apiClient) : WebsiteBaseContro
                 await gate.WaitAsync();
                 try
                 {
-                    var found = await Api.CatalogSearchAsync(row.Item.Name, row.Item.PlatformKey);
-                    row.Problem = found.Problem;
-                    row.Candidates = [.. found.Games.Where(static g => !string.IsNullOrEmpty(g.CoverImageId)).Take(8)];
-                    row.Pick = ImportList.BestMatch(row.Item.Name, row.Candidates);
-                    row.Sure = row.Pick >= 0 && ImportList.Score(row.Item.Name, row.Candidates[row.Pick].Name) >= 70;
+                    (row.Candidates, row.Problem) = await LookUpAsync(row.Item.Name, row.Item.PlatformKey, needCover: true);
+                    (row.Pick, row.Sure) = ImportList.Match(row.Item.Name, row.Candidates);
                 }
                 catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or CollectblApiException)
                 {
@@ -537,6 +531,31 @@ public sealed class AddController(CollectblClient apiClient) : WebsiteBaseContro
     [HttpGet("/add/barcode")]
     public async Task<IActionResult> Barcode(string? code) =>
         Json(await CallAsync(() => Api.CatalogBarcodeAsync(code ?? string.Empty)));
+
+    /// <summary>
+    /// Looks a game up by its name on its platform, and when that finds nothing, by simpler words
+    /// (<see cref="ImportList.SimplerQueries"/>).
+    /// </summary>
+    /// <param name="name">The name.</param>
+    /// <param name="platform">The platform's key.</param>
+    /// <param name="needCover">Whether only games with a cover count.</param>
+    /// <returns>Up to 8 games, and why there are none when the catalog didn't answer.</returns>
+    private async Task<(List<CatalogGameDTO> Games, string? Problem)> LookUpAsync(string name, string platform, bool needCover)
+    {
+        string? problem = null;
+        foreach (var query in new[] { name }.Concat(ImportList.SimplerQueries(name)))
+        {
+            var found = await Api.CatalogSearchAsync(query, platform);
+            problem ??= found.Problem;
+            var games = found.Games.Where(g => !needCover || !string.IsNullOrEmpty(g.CoverImageId)).Take(8).ToList();
+            if (games.Count > 0)
+            {
+                return (games, null);
+            }
+        }
+
+        return ([], problem);
+    }
 
     /// <summary>
     /// The catalog game an import line's picker sent: "id~year~cover~name" (empty: added by hand).

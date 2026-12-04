@@ -97,7 +97,7 @@ else
                         <input type="checkbox" name="include@(n)" @(row.Line.IsValid ? "checked" : "disabled") />
                         <span class="sr-only">Add line @n</span>
                     </label>
-                    <span class="import-thumb" style="--tint:@platform.Colour" data-import-thumb>
+                    <span class="import-thumb" style="--tint:@platform.Colour" data-import-thumb data-short="@platform.Short">
                         @if (pick?.CoverImageId is { } cover)
                         {
                             <img src="@Igdb.Url(cover, Igdb.CoverSmall)" alt="" loading="lazy" />
@@ -149,23 +149,13 @@ else
                         {
                             <p class="import-err small">Line @n: @string.Join(" ", row.Line.Errors)</p>
                         }
-                        else if (r.Kind == ItemKind.Game && igdb && row.Candidates.Count == 0)
-                        {
-                            <p class="import-err small">@(row.Problem is { } problem ? $"The catalog didn't answer ({problem}): check the list again, or it goes in without a cover." : "Nothing in the catalog for this name on this platform: it goes in without a cover.")</p>
-                        }
                         else if (r.Kind == ItemKind.Game && igdb)
                         {
-                            <label class="select import-pick">
-                                <span class="sr-only">Catalog game for line @n</span>
-                                <select name="pick@(n)" data-import-pick>
-                                    @for (var i = 0; i < row.Candidates.Count; i++)
-                                    {
-                                        var c = row.Candidates[i];
-                                        <option value="@AddController.PickValue(c)" data-cover="@(c.CoverImageId is { } id ? Igdb.Url(id, Igdb.CoverSmall) : string.Empty)" selected="@(i == row.Pick ? "selected" : null)">@c.Name@(c.Year is { } y ? $" ({y})" : string.Empty)</option>
-                                    }
-                                    <option value="" selected="@(row.Pick < 0 ? "selected" : null)">“@r.Name”, by hand (no cover)</option>
-                                </select>
-                            </label>
+                            if (row.Candidates.Count == 0)
+                            {
+                                <p class="import-err small" data-picker-empty>@(row.Problem is { } problem ? $"The catalog didn't answer ({problem}): search again below, or it goes in without a cover." : "Nothing in the catalog for this name on this platform: try other words, or it goes in without a cover.")</p>
+                            }
+                            <partial name="_CatalogPicker" model='new CatalogPickerView("pick" + n, r.PlatformKey ?? string.Empty, row.Candidates, row.Pick, ImportList.Core(r.Name), $"“{r.Name}”, by hand (no cover)", false)' />
                         }
                     </div>
                 </li>
@@ -173,34 +163,3 @@ else
         </ol>
     </form>
 }
-
-<script>
-    (function () {
-        document.querySelectorAll("[data-import-pick]").forEach(function (select) {
-            select.addEventListener("change", function () {
-                var row = select.closest("[data-import-row]");
-                var thumb = row.querySelector("[data-import-thumb]");
-                var name = row.querySelector(".import-name b");
-                var option = select.options[select.selectedIndex];
-                var src = option.getAttribute("data-cover");
-                var img = thumb.querySelector("img");
-                if (src) {
-                    if (!img) { img = document.createElement("img"); img.alt = ""; thumb.textContent = ""; thumb.appendChild(img); }
-                    img.src = src;
-                } else if (img) {
-                    img.remove();
-                }
-                var parts = option.value.split("~");
-                if (parts.length === 4) { name.textContent = parts[3]; }
-                row.classList.remove("unsure");
-                row.classList.add("ok");
-            });
-        });
-        document.querySelectorAll("[data-import-form]").forEach(function (form) {
-            form.addEventListener("submit", function (e) {
-                var b = e.submitter || form.querySelector("button[type=submit]");
-                if (b) { b.classList.add("busy"); }
-            });
-        });
-    })();
-</script>

@@ -177,4 +177,40 @@ public sealed class ImportListTests
         Assert.Equal("Pokémon Crystal Version ~ JP", name);
         Assert.Null(AddController.ReadPick(string.Empty));
     }
+
+    [Theory]
+    [InlineData("Metroid Prime 4: Beyond - Nintendo Switch 2 Edition", "Metroid Prime 4: Beyond")]
+    [InlineData("Overwatch: Origins Edition", "Overwatch")]
+    [InlineData("Grand Theft Auto V: Premium Edition", "Grand Theft Auto V")]
+    [InlineData("Ratchet & Clank: QForce", "Ratchet & Clank: QForce")]
+    [InlineData("Pokémon Sword", "Pokémon Sword")]
+    public void Core_LeavesOutDashesAndEditions(string name, string core) => Assert.Equal(core, ImportList.Core(name));
+
+    [Fact]
+    public void SimplerQueries_CoreThenBeforeTheColon()
+    {
+        Assert.Equal(["Metroid Prime 4: Beyond", "Metroid Prime 4"], ImportList.SimplerQueries("Metroid Prime 4: Beyond - Nintendo Switch 2 Edition"));
+        Assert.Equal(["Ratchet & Clank"], ImportList.SimplerQueries("Ratchet & Clank: QForce"));
+        Assert.Equal(["Overwatch"], ImportList.SimplerQueries("Overwatch: Origins Edition"));
+        Assert.Empty(ImportList.SimplerQueries("Up"));
+    }
+
+    [Fact]
+    public void Match_AnEditionsName_IsSureOfTheGameWithoutIt()
+    {
+        List<CatalogGameDTO> found = [new() { Id = 1, Name = "Metroid Prime 4: Beyond" }, new() { Id = 2, Name = "Metroid Prime Trilogy" }];
+
+        var (index, sure) = ImportList.Match("Metroid Prime 4: Beyond - Nintendo Switch 2 Edition", found);
+
+        Assert.Equal(0, index);
+        Assert.True(sure);
+    }
+
+    [Fact]
+    public void Match_ATitleFromAnotherCountry_PicksNothing()
+    {
+        List<CatalogGameDTO> found = [new() { Id = 1, Name = "Ratchet & Clank: Full Frontal Assault" }, new() { Id = 2, Name = "Ratchet & Clank: Into the Nexus" }];
+
+        Assert.Equal((-1, false), ImportList.Match("Ratchet & Clank: QForce", found));
+    }
 }

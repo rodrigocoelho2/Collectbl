@@ -1,0 +1,20 @@
+@model CatalogPickerView
+@using Collectbl.Website.Controllers
+<div class="catalog-picker" data-catalog-picker data-platform="@Model.Platform" data-need-cover="@(Model.NeedCover ? "true" : "false")">
+    <label class="select import-pick" hidden="@(Model.Candidates.Count == 0 ? "hidden" : null)" data-picker-select>
+        <span class="sr-only">Catalog game</span>
+        <select name="@Model.Field" data-import-pick>
+            @for (var i = 0; i < Model.Candidates.Count; i++)
+            {
+                var c = Model.Candidates[i];
+                <option value="@AddController.PickValue(c)" data-cover="@(c.CoverImageId is { } cid ? Igdb.Url(cid, Igdb.CoverSmall) : string.Empty)" selected="@(i == Model.Pick ? "selected" : null)">@c.Name@(c.Year is { } y ? $" ({y})" : string.Empty)</option>
+            }
+            <option value="" selected="@(Model.Pick < 0 ? "selected" : null)" data-leave>@Model.LeaveLabel</option>
+        </select>
+    </label>
+    <div class="picker-search">
+        <input type="search" value="@Model.Query" aria-label="Search the catalog with other words" placeholder="Other words to search" data-picker-q enterkeyhint="search" />
+        <button type="button" class="btn ghost" data-picker-go>@Icons.Get("search")Search</button>
+        <span class="faint small" data-picker-note aria-live="polite"></span>
+    </div>
+</div>

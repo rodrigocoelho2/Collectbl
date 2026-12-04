@@ -18,7 +18,7 @@ namespace Collectbl.Website.Helpers;
 /// alone, no condition). "wishlist game" or "wishlist console" puts it on the wishlist, with the paid column as the
 /// alert price. Lines starting with # and empty lines are skipped.
 /// </summary>
-public static class ImportList
+public static partial class ImportList
 {
     /// <summary>The most lines one import takes.</summary>
     public const int MaxLines = 300;
@@ -268,13 +268,24 @@ public static class ImportList
     /// <param name="typed">The name typed.</param>
     /// <param name="candidates">The catalog's games, best match first.</param>
     /// <returns>Its index, or -1 when none matches the words typed.</returns>
-    public static int BestMatch(string typed, IReadOnlyList<CatalogGameDTO> candidates)
+    public static int BestMatch(string typed, IReadOnlyList<CatalogGameDTO> candidates) => Match(typed, candidates).Index;
+
+    /// <summary>
+    /// The candidate to pick by default, and whether it's sure: the best score against the name as typed or without
+    /// its edition ("Metroid Prime 4: Beyond - Nintendo Switch 2 Edition" is "Metroid Prime 4: Beyond"), the
+    /// catalog's order among equals. 70 or more is sure.
+    /// </summary>
+    /// <param name="typed">The name typed.</param>
+    /// <param name="candidates">The catalog's games, best match first.</param>
+    /// <returns>Its index (-1 when none matches the words) and whether it's sure.</returns>
+    public static (int Index, bool Sure) Match(string typed, IReadOnlyList<CatalogGameDTO> candidates)
     {
+        var core = Core(typed);
         var best = -1;
         var bestScore = 0;
         for (var i = 0; i < candidates.Count; i++)
         {
-            var score = Score(typed, candidates[i].Name);
+            var score = Math.Max(Score(typed, candidates[i].Name), Score(core, candidates[i].Name));
             if (score > bestScore)
             {
                 best = i;
@@ -282,8 +293,54 @@ public static class ImportList
             }
         }
 
-        return best;
+        return (best, bestScore >= 70);
     }
+
+    /// <summary>
+    /// Other words to search when the name as typed finds nothing: without what follows a dash ("Metroid Prime 4:
+    /// Beyond - Nintendo Switch 2 Edition"), without an edition ("Overwatch: Origins Edition"), then only what comes
+    /// before the colon ("Ratchet &amp; Clank: QForce", whose catalog name is another).
+    /// </summary>
+    /// <param name="name">The name.</param>
+    /// <returns>The other searches, best first; none the same as the name.</returns>
+    public static List<string> SimplerQueries(string? name)
+    {
+        var core = Core(name);
+        var tries = new List<string> { core };
+        var colon = core.IndexOf(':', StringComparison.Ordinal);
+        if (colon > 0)
+        {
+            tries.Add(core[..colon].Trim());
+        }
+
+        var original = Fold(name);
+        return [.. tries.Where(t => t.Length > 1 && Fold(t) != original).Distinct(StringComparer.OrdinalIgnoreCase)];
+    }
+
+    /// <summary>
+    /// A name without what follows a dash or a bracket, and without an edition: "Metroid Prime 4: Beyond - Nintendo
+    /// Switch 2 Edition" is "Metroid Prime 4: Beyond", "Overwatch: Origins Edition" is "Overwatch".
+    /// </summary>
+    /// <param name="name">The name.</param>
+    /// <returns>The name's core.</returns>
+    public static string Core(string? name)
+    {
+        var text = (name ?? string.Empty).Trim();
+        foreach (var dash in new[] { " - ", " – ", " — ", " (" })
+        {
+            var at = text.IndexOf(dash, StringComparison.Ordinal);
+            if (at > 0)
+            {
+                text = text[..at].Trim();
+            }
+        }
+
+        var core = EditionPattern().Replace(text, string.Empty).Trim();
+        return core.Length > 1 ? core : text;
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"[:\-–]?\s*(?:[\p{L}\p{N}'’.]+\s+){0,3}Edition\b.*$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex EditionPattern();
 
     /// <summary>
     /// Lower case, without accents, with letters, digits and single spaces only.

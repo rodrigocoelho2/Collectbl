@@ -311,3 +311,13 @@ public sealed class CoverRow
     /// <summary>Gets or sets why the catalog has nothing for it, when it didn't answer.</summary>
     public string? Problem { get; set; }
 }
+
+/// <summary>The catalog picker of a line of Import or Find covers: the games found, and a box to search other words.</summary>
+/// <param name="Field">The select's name ("pick12").</param>
+/// <param name="Platform">The platform's key, to search on.</param>
+/// <param name="Candidates">The games found.</param>
+/// <param name="Pick">The one picked (-1: the last option).</param>
+/// <param name="Query">The words searched.</param>
+/// <param name="LeaveLabel">The last option's label (add by hand, or leave as it is).</param>
+/// <param name="NeedCover">Whether only games with a cover are offered.</param>
+public sealed record CatalogPickerView(string Field, string Platform, List<CatalogGameDTO> Candidates, int Pick, string Query, string LeaveLabel, bool NeedCover);

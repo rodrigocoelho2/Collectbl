@@ -371,6 +371,79 @@
         });
     }
 
+    /* ---------- Import a list and Find covers: each line's catalog game, its cover, and other words to search ---------- */
+    function pickChanged(select) {
+        const row = select.closest('[data-import-row]');
+        if (!row) return;
+        const option = select.options[select.selectedIndex];
+        const thumb = $('[data-import-thumb]', row);
+        const src = option?.dataset.cover;
+        let img = $('img', thumb);
+        if (src) {
+            if (!img) { img = document.createElement('img'); img.alt = ''; thumb.textContent = ''; thumb.appendChild(img); }
+            img.src = src;
+        } else if (img) {
+            img.remove();
+            thumb.innerHTML = `<i>${esc(thumb.dataset.short || '')}</i>`;
+        }
+        const name = $('.import-name b', row);
+        const parts = (option?.value || '').split('~');
+        if (name && !row.hasAttribute('data-keep-name') && parts.length === 4) name.textContent = parts[3];
+        const tick = $('.import-tick input', row);
+        if (tick && row.hasAttribute('data-needs-pick')) tick.checked = option?.value !== '';
+        row.classList.remove('unsure', 'bad', 'ok');
+        row.classList.add(option?.value || !row.hasAttribute('data-needs-pick') ? 'ok' : 'bad');
+    }
+    document.addEventListener('change', e => { if (e.target.matches && e.target.matches('[data-import-pick]')) pickChanged(e.target); });
+
+    async function pickerSearch(picker) {
+        const q = $('[data-picker-q]', picker);
+        const note = $('[data-picker-note]', picker);
+        const button = $('[data-picker-go]', picker);
+        const words = q.value.trim();
+        if (words.length < 2) { q.focus(); return; }
+        button.classList.add('busy');
+        note.textContent = '';
+        const data = await get(`/add/search?q=${encodeURIComponent(words)}&platform=${encodeURIComponent(picker.dataset.platform || '')}`);
+        button.classList.remove('busy');
+        if (!data) { note.textContent = 'The catalog didn\'t answer: try again.'; return; }
+        const needCover = picker.dataset.needCover === 'true';
+        const games = (data.games || []).filter(g => !needCover || g.coverImageId).slice(0, 8);
+        if (!games.length) { note.textContent = data.problem || `Nothing for “${words}” on this platform.`; return; }
+        const select = $('select', picker);
+        const leave = $('option[data-leave]', select);
+        $$('option:not([data-leave])', select).forEach(o => o.remove());
+        games.forEach(g => {
+            const o = document.createElement('option');
+            o.value = `${g.id}~${g.year ?? ''}~${g.coverImageId ?? ''}~${g.name}`;
+            o.dataset.cover = g.coverImageId ? `https://images.igdb.com/igdb/image/upload/t_cover_small/${g.coverImageId}.jpg` : '';
+            o.textContent = g.name + (g.year ? ` (${g.year})` : '');
+            select.insertBefore(o, leave);
+        });
+        select.selectedIndex = 0;
+        $('[data-picker-select]', picker).hidden = false;
+        const row = picker.closest('[data-import-row]');
+        $('[data-picker-empty]', row)?.remove();
+        note.textContent = `${games.length} found: pick the right one.`;
+        pickChanged(select);
+        select.focus();
+    }
+    document.addEventListener('click', e => {
+        const go = e.target.closest && e.target.closest('[data-picker-go]');
+        if (go) { e.preventDefault(); pickerSearch(go.closest('[data-catalog-picker]')); }
+    });
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Enter' && e.target.matches && e.target.matches('[data-picker-q]')) {
+            e.preventDefault();
+            pickerSearch(e.target.closest('[data-catalog-picker]'));
+        }
+    });
+    document.addEventListener('submit', e => {
+        if (!e.target.matches('[data-import-form]')) return;
+        const b = e.submitter || $('button[type=submit]', e.target);
+        if (b) b.classList.add('busy');
+    });
+
     if ('serviceWorker' in navigator && location.protocol === 'https:') {
         navigator.serviceWorker.register('/sw.js').catch(() => { });
     }

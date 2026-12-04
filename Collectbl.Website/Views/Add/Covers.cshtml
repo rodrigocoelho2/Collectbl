@@ -52,7 +52,7 @@ else
                 }
             </p>
             <div class="import-actions">
-                <button class="btn" type="submit" @(found == 0 ? "disabled" : null)>@Icons.Get("check")Use these covers</button>
+                <button class="btn" type="submit">@Icons.Get("check")Use these covers</button>
             </div>
         </div>
 
@@ -64,12 +64,12 @@ else
                 var platform = Platforms.Get(item.PlatformKey);
                 var pick = row.Pick >= 0 && row.Pick < row.Candidates.Count ? row.Candidates[row.Pick] : null;
                 var cls = pick is null ? "bad" : row.Sure ? "ok" : "unsure";
-                <li class="import-row @cls" data-import-row>
+                <li class="import-row @cls" data-import-row data-needs-pick data-keep-name>
                     <label class="import-tick">
-                        <input type="checkbox" name="include@(id)" @(pick is not null ? "checked" : null) @(row.Candidates.Count == 0 ? "disabled" : null) />
+                        <input type="checkbox" name="include@(id)" @(pick is not null ? "checked" : null) />
                         <span class="sr-only">Use a cover for @item.Name</span>
                     </label>
-                    <span class="import-thumb" style="--tint:@platform.Colour" data-import-thumb>
+                    <span class="import-thumb" style="--tint:@platform.Colour" data-import-thumb data-short="@platform.Short">
                         @if (pick?.CoverImageId is { } cover)
                         {
                             <img src="@Igdb.Url(cover, Igdb.CoverSmall)" alt="" loading="lazy" />
@@ -84,55 +84,12 @@ else
                         <p class="faint small">@platform.Short · @Copies.Label(item.Region) · <a href="/items/@id">open</a></p>
                         @if (row.Candidates.Count == 0)
                         {
-                            <p class="import-err small">@(row.Problem ?? "The catalog has nothing with a cover for this name on this platform: change the name on its page, or leave it.")</p>
+                            <p class="import-err small" data-picker-empty>@(row.Problem is { } problem ? $"The catalog didn't answer ({problem}): search again below." : "Nothing with a cover for this name on this platform: try other words (the name on the box, in English).")</p>
                         }
-                        else
-                        {
-                            <label class="select import-pick">
-                                <span class="sr-only">Catalog game for @item.Name</span>
-                                <select name="pick@(id)" data-import-pick data-keep-name>
-                                    @for (var i = 0; i < row.Candidates.Count; i++)
-                                    {
-                                        var c = row.Candidates[i];
-                                        <option value="@AddController.PickValue(c)" data-cover="@(c.CoverImageId is { } cid ? Igdb.Url(cid, Igdb.CoverSmall) : string.Empty)" selected="@(i == row.Pick ? "selected" : null)">@c.Name@(c.Year is { } y ? $" ({y})" : string.Empty)</option>
-                                    }
-                                    <option value="" selected="@(row.Pick < 0 ? "selected" : null)">Leave it as it is</option>
-                                </select>
-                            </label>
-                        }
+                        <partial name="_CatalogPicker" model='new CatalogPickerView("pick" + id, item.PlatformKey, row.Candidates, row.Pick, ImportList.Core(item.Name), "Leave it as it is", true)' />
                     </div>
                 </li>
             }
         </ol>
     </form>
 }
-
-<script>
-    (function () {
-        document.querySelectorAll("[data-import-pick]").forEach(function (select) {
-            select.addEventListener("change", function () {
-                var row = select.closest("[data-import-row]");
-                var thumb = row.querySelector("[data-import-thumb]");
-                var tick = row.querySelector(".import-tick input");
-                var option = select.options[select.selectedIndex];
-                var src = option.getAttribute("data-cover");
-                var img = thumb.querySelector("img");
-                if (src) {
-                    if (!img) { img = document.createElement("img"); img.alt = ""; thumb.textContent = ""; thumb.appendChild(img); }
-                    img.src = src;
-                } else if (img) {
-                    img.remove();
-                }
-                tick.checked = option.value !== "";
-                row.classList.remove("unsure", "bad", "ok");
-                row.classList.add(option.value !== "" ? "ok" : "bad");
-            });
-        });
-        document.querySelectorAll("[data-import-form]").forEach(function (form) {
-            form.addEventListener("submit", function (e) {
-                var b = e.submitter || form.querySelector("button[type=submit]");
-                if (b) { b.classList.add("busy"); }
-            });
-        });
-    })();
-</script>
