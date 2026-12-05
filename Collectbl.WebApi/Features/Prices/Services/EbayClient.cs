@@ -191,7 +191,7 @@ internal sealed class EbayClient(
             };
             request.Headers.Authorization = new AuthenticationHeaderValue(
                 "Basic",
-                Convert.ToBase64String(Encoding.UTF8.GetBytes($"{settings.EbayClientId}:{settings.EbayClientSecret}")));
+                Convert.ToBase64String(Encoding.UTF8.GetBytes($"{settings.EbayClientId.Trim()}:{settings.EbayClientSecret.Trim()}")));
 
             HttpResponseMessage response;
             try
@@ -207,8 +207,22 @@ internal sealed class EbayClient(
             {
                 if (!response.IsSuccessStatusCode)
                 {
-                    logger.LogWarning("eBay refused the keyset ({Status})", (int)response.StatusCode);
-                    throw new PricesUnavailableException("eBay refused the App ID / Cert ID");
+                    // eBay says why: invalid_client (a wrong or not yet active keyset), unauthorized_client…
+                    var why = string.Empty;
+                    try
+                    {
+                        var error = await response.Content.ReadFromJsonAsync<EbayError>(JsonOptions, cancellationToken);
+                        why = string.Join(": ", new[] { error?.Error, error?.ErrorDescription }.Where(static t => !string.IsNullOrWhiteSpace(t)));
+                    }
+                    catch (Exception exception) when (exception is JsonException or NotSupportedException or HttpRequestException)
+                    {
+                        why = string.Empty;
+                    }
+
+                    logger.LogWarning("eBay refused the keyset ({Status} {Why})", (int)response.StatusCode, why);
+                    throw new PricesUnavailableException(why.Length > 0
+                        ? $"eBay refused the App ID / Cert ID ({(int)response.StatusCode} {why})"
+                        : $"eBay refused the App ID / Cert ID ({(int)response.StatusCode})");
                 }
 
                 var answer = await response.Content.ReadFromJsonAsync<EbayToken>(JsonOptions, cancellationToken);
@@ -235,6 +249,15 @@ internal sealed class EbayClient(
 
         [JsonPropertyName("expires_in")]
         public long ExpiresIn { get; set; }
+    }
+
+    private sealed class EbayError
+    {
+        [JsonPropertyName("error")]
+        public string? Error { get; set; }
+
+        [JsonPropertyName("error_description")]
+        public string? ErrorDescription { get; set; }
     }
 }
 
