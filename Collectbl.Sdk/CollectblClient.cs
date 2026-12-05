@@ -106,6 +106,11 @@ public sealed class CollectblClient(HttpClient httpClient)
     /// <returns>The item's page.</returns>
     public Task<ItemDetailDTO> ItemsPriceAsync(ItemPriceRequest item) => PostAsync<ItemDetailDTO>("items/price", item);
 
+    /// <summary>Checks every price of an account on eBay now, in the background.</summary>
+    /// <param name="userId">The account.</param>
+    /// <returns>How many products are being checked.</returns>
+    public Task<ItemCheckDTO> ItemsCheckAsync(string userId) => PostAsync<ItemCheckDTO>("items/check", new ItemCheckRequest { UserId = userId });
+
     /// <summary>Takes an item away.</summary>
     /// <param name="userId">The account.</param>
     /// <param name="itemId">The item.</param>

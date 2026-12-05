@@ -384,3 +384,20 @@ public sealed class ItemPriceRequest
     /// <summary>Gets or sets the new search words (empty: back to the words from the name).</summary>
     public string? Query { get; set; }
 }
+
+/// <summary>Checks every price of an account on eBay now, in the background.</summary>
+public sealed class ItemCheckRequest
+{
+    /// <summary>Gets or sets the account id.</summary>
+    public string? UserId { get; set; }
+}
+
+/// <summary>What a check of every price started.</summary>
+public sealed class ItemCheckDTO
+{
+    /// <summary>Gets or sets how many products are being checked (0: a check of this account is already running).</summary>
+    public int Products { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether a check of this account was already running.</summary>
+    public bool AlreadyRunning { get; set; }
+}

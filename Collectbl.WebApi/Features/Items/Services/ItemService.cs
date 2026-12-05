@@ -56,6 +56,13 @@ internal interface IItemService
     /// <param name="item">The item and the words.</param>
     /// <returns>The item's page.</returns>
     Task<ServiceApiResponse<ItemDetailDTO>> PriceAsync(ItemPriceRequest item);
+
+    /// <summary>
+    /// Checks every product of an account on eBay now, in the background, whatever its last check.
+    /// </summary>
+    /// <param name="item">The account.</param>
+    /// <returns>How many products are being checked.</returns>
+    Task<ServiceApiResponse<ItemCheckDTO>> CheckAllAsync(ItemCheckRequest item);
 }
 
 /// <summary>
@@ -103,6 +110,9 @@ internal sealed class ItemService(
 
     // Items whose price is being checked in the background right now (opening a page with an old price).
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<int, byte> Checking = new();
+
+    // Accounts whose every price is being checked right now (Settings → Check every price now).
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, byte> CheckingAll = new();
 
     /// <inheritdoc />
     public async Task<ServiceApiResponse<CollectionDTO>> ListAsync(string? userId)
@@ -299,6 +309,78 @@ internal sealed class ItemService(
 
         await valueService.SnapshotAsync(id);
         return ServiceApiResponse<string>.Success(itemId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    /// <inheritdoc />
+    public async Task<ServiceApiResponse<ItemCheckDTO>> CheckAllAsync(ItemCheckRequest item)
+    {
+        if (!Guid.TryParse(item.UserId, out var id))
+        {
+            return await NoAccountAsync<ItemCheckDTO>(item.UserId);
+        }
+
+        if (!priceService.Enabled)
+        {
+            var message = await globalizationHelper.TranslateAsync(nameof(TranslationKeys.PricesOff));
+            return ServiceApiResponse<ItemCheckDTO>.ValidationProblems(message).AddError(string.Empty, message);
+        }
+
+        var products = (await itemRepository.ListAsync(id, days.Today)).Select(static r => r.ProductID).Distinct().ToList();
+        if (products.Count == 0 || !CheckingAll.TryAdd(id, 0))
+        {
+            return ServiceApiResponse<ItemCheckDTO>.Success(new ItemCheckDTO { AlreadyRunning = products.Count > 0 });
+        }
+
+        _ = Task.Run(async () =>
+        {
+            int done = 0, failed = 0;
+            try
+            {
+                foreach (var productId in products)
+                {
+                    if (!Checking.TryAdd(productId, 0))
+                    {
+                        continue;   // already being checked (its page was opened)
+                    }
+
+                    try
+                    {
+                        var problem = await priceService.RefreshAsync(productId);
+                        done++;
+                        if (problem is not null)
+                        {
+                            failed++;
+                            if (problem.Contains("daily limit", StringComparison.OrdinalIgnoreCase))
+                            {
+                                break;
+                            }
+                        }
+                    }
+                    finally
+                    {
+                        Checking.TryRemove(productId, out _);
+                    }
+
+                    await Task.Delay(TimeSpan.FromMilliseconds(200));
+                }
+
+                await valueService.SnapshotAsync(id);
+            }
+            catch (Exception exception)
+            {
+                logger.LogWarning(exception, "Checking every price of an account stopped after {Done}", done);
+            }
+            finally
+            {
+                CheckingAll.TryRemove(id, out _);
+                if (logger.IsEnabled(LogLevel.Information))
+                {
+                    logger.LogInformation("Checked every price of an account: {Done} products, {Failed} failed", done, failed);
+                }
+            }
+        });
+
+        return ServiceApiResponse<ItemCheckDTO>.Success(new ItemCheckDTO { Products = products.Count });
     }
 
     /// <inheritdoc />

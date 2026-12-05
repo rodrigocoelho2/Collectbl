@@ -81,6 +81,14 @@ internal sealed class ItemController(ILogger<ItemController> logger, IItemServic
     [SwaggerOperation(Summary = "ItemsPrice", OperationId = "ItemsPrice")]
     public async Task<ActionResult<ItemDetailDTO>> ItemsPriceAsync(ItemPriceRequest item) => (await itemService.PriceAsync(item)).ToActionResult();
 
+    /// <summary>Checks every price of an account on eBay now, in the background.</summary>
+    /// <param name="item">The account.</param>
+    /// <returns>How many products are being checked.</returns>
+    [HttpPost("check")]
+    [ProducesResponseType<ItemCheckDTO>((int)HttpStatusCode.OK)]
+    [SwaggerOperation(Summary = "ItemsCheck", OperationId = "ItemsCheck")]
+    public async Task<ActionResult<ItemCheckDTO>> ItemsCheckAsync(ItemCheckRequest item) => (await itemService.CheckAllAsync(item)).ToActionResult();
+
     /// <summary>Takes an item away.</summary>
     /// <param name="userId">The account.</param>
     /// <param name="itemId">The item.</param>

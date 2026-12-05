@@ -665,6 +665,34 @@ public sealed class SettingsController(CollectblClient apiClient, IOptions<Websi
         return Json(result);
     }
 
+    /// <summary>Checks every price on eBay now, in the background, instead of waiting for the morning.</summary>
+    /// <returns>Back to the settings, with how long it takes.</returns>
+    [HttpPost("/settings/check-prices")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CheckPrices()
+    {
+        try
+        {
+            var started = await Api.ItemsCheckAsync(UserId);
+            TempData["notice"] = started switch
+            {
+                { AlreadyRunning: true } => "A check of every price is already running: give it a few minutes.",
+                { Products: 0 } => "There's nothing on your shelf or wishlist to check yet.",
+                { Products: var n } => $"Checking {Fmt.Plural(n, "thing", "things")} on eBay in the background: about {Math.Max(1, (int)Math.Ceiling(n * 1.2 / 60))} min. The values fill in as it goes.",
+            };
+        }
+        catch (CollectblApiException exception)
+        {
+            TempData["problem"] = string.Join(" ", exception.ToValidationErrors().Select(static e => e.Message));
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+        {
+            TempData["problem"] = ApiUnavailableMessage;
+        }
+
+        return LocalRedirect("/settings#prices");
+    }
+
     /// <summary>Changes the password (the other devices are signed out).</summary>
     /// <param name="currentPassword">The current password.</param>
     /// <param name="newPassword">The new one.</param>

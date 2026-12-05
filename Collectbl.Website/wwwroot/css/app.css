@@ -494,6 +494,8 @@ a.card:hover { border-color: var(--line-2); transform: translateY(-2px); }
 .tabs a[aria-current=page] { color: var(--text); border-bottom-color: var(--accent); }
 
 /* ---------- Motion ---------- */
+.settings-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
+
 /* Add → Import list */
 .head-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 .import-card textarea { font-family: var(--mono); font-size: 13.5px; line-height: 1.6; min-height: 260px; white-space: pre; overflow-x: auto; }

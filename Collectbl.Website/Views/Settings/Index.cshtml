@@ -44,6 +44,11 @@
         {
             <p class="status-line"><span class="dot on"></span>On: eBay listings from @string.Join(", ", Model.Health!.Sites.Select(static s => s.Replace("EBAY_", "eBay.", StringComparison.Ordinal).ToLowerInvariant())).</p>
             <p class="soft">Every morning Collectbl searches eBay for everything on a shelf or a wishlist, keeps the listings that are that game (right platform and region; no reproductions, lots or empty boxes), and takes the middle price of the loose ones, the complete-in-box ones and the sealed ones. These are <b>asking prices</b>, usually a little over what things sell for. Your own value on an item always wins.</p>
+            <form method="post" action="/settings/check-prices" class="settings-actions">
+                @Html.AntiForgeryToken()
+                <button class="btn ghost" type="submit">@Icons.Get("refresh")Check every price now</button>
+                <span class="faint small">Doesn't wait for the morning: everything is searched again in the background, a few a second.</span>
+            </form>
         }
         else
         {
