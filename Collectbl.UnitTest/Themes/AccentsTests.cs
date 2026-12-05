@@ -17,9 +17,9 @@ public sealed class AccentsTests
 
     [Theory]
     [InlineData("mint", "mint")]
-    [InlineData(null, "amber")]
-    [InlineData("", "amber")]
-    [InlineData("<script>", "amber")]
+    [InlineData(null, "iris")]
+    [InlineData("", "iris")]
+    [InlineData("<script>", "iris")]
     public void Normalize_FallsBackToTheDefault(string? key, string expected) => Assert.Equal(expected, Accents.Normalize(key));
 
     [Fact]

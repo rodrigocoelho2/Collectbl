@@ -59,6 +59,20 @@ public sealed class CollectionController(CollectblClient apiClient) : WebsiteBas
     public Task<IActionResult> Wishlist(string? kind, string? platform, string? sort, string? view, string? q) =>
         PageAsync(true, kind, platform, sort, view, q);
 
+    /// <summary>Check the values: every item's value and what makes it worth a second look.</summary>
+    /// <returns>The view.</returns>
+    [HttpGet("/collection/check")]
+    public async Task<IActionResult> Check()
+    {
+        var page = Shell(new ValueCheckPageModel(), AppSection.Collection);
+        return await ScreenAsync("Check", page, async p =>
+        {
+            p.PricesEnabled = (await Api.HealthGetAsync()).PricesEnabled;
+            p.Rows = ValueCheck.Rows((await Api.ItemsListAsync(UserId)).Items, DateTimeOffset.UtcNow);
+            p.Text = ValueCheck.AsText(p.Rows);
+        });
+    }
+
     private async Task<IActionResult> PageAsync(bool wishlist, string? kind, string? platform, string? sort, string? view, string? q)
     {
         var page = Shell(

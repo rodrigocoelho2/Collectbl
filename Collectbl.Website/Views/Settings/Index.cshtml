@@ -47,6 +47,7 @@
             <form method="post" action="/settings/check-prices" class="settings-actions">
                 @Html.AntiForgeryToken()
                 <button class="btn ghost" type="submit">@Icons.Get("refresh")Check every price now</button>
+                <a class="btn ghost" href="/collection/check">@Icons.Get("check")Check the values</a>
                 <span class="faint small">Doesn't wait for the morning: everything is searched again in the background, a few a second.</span>
             </form>
         }

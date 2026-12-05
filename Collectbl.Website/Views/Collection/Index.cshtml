@@ -37,6 +37,10 @@
             {
                 <text> · <a class="link" href="/add/covers">@Fmt.Plural(noCover, "game", "games") without a cover</a></text>
             }
+            @if (!wishlist && Model.Collection.Items.Count > 0)
+            {
+                <text> · <a class="link" href="/collection/check">Check the values</a></text>
+            }
         </p>
     </div>
     <a class="btn" href="/add@(wishlist ? "?wishlist=true" : string.Empty)">@Icons.Get("plus")@(wishlist ? "Add to wishlist" : "Add item")</a>

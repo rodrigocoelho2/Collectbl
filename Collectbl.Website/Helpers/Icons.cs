@@ -82,7 +82,7 @@ public static class Icons
     /// <returns>The SVG.</returns>
     public static IHtmlContent Logo(int size = 28) => new HtmlString(
         $"<svg class=\"logo-mark\" width=\"{size}\" height=\"{size}\" viewBox=\"0 0 28 28\" aria-hidden=\"true\">"
-        + "<rect x=\"5\" y=\"2\" width=\"18\" height=\"24\" rx=\"3\" fill=\"none\" stroke=\"var(--accent)\" stroke-width=\"2\"/>"
-        + "<rect x=\"9\" y=\"6\" width=\"10\" height=\"8\" rx=\"1\" style=\"fill:var(--accent)\"/>"
-        + "<path d=\"M9 21h2M13 21h2M17 21h2\" stroke=\"var(--accent)\" stroke-width=\"2\"/></svg>");
+        + "<path d=\"M5 4.5A2.5 2.5 0 0 1 7.5 2h13A2.5 2.5 0 0 1 23 4.5V21l-4 5H7.5A2.5 2.5 0 0 1 5 23.5z\" fill=\"currentColor\"/>"
+        + "<rect x=\"9\" y=\"6\" width=\"10\" height=\"8\" rx=\"1.5\" style=\"fill:var(--accent)\"/>"
+        + "<path d=\"M9 20h2M13 20h2\" stroke=\"var(--accent)\" stroke-width=\"2\" stroke-linecap=\"round\"/></svg>");
 }

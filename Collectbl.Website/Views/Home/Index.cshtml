@@ -34,8 +34,17 @@
 }
 else
 {
-    <section class="hero-row">
-        <div class="card value-card rise" data-chart>
+    var others = home.Value - home.Platforms.Take(8).Sum(static p => p.Value);
+    var split = home.Platforms.Take(8).Select(static p => (Name: Platforms.Get(p.Key).Name, Short: Platforms.Get(p.Key).Short, p.Value, Colour: Platforms.Get(p.Key).Colour)).ToList();
+    if (others > 0)
+    {
+        split.Add(("Everything else", "Others", others, "rgba(255,255,255,.55)"));
+    }
+
+    var completePct = home.Games > 0 ? (int)Math.Round(home.CompleteGames * 100m / home.Games, 0) : 0;
+    var ringDash = (302m * completePct / 100m).ToString("0.#", CultureInfo.InvariantCulture);
+    <section class="bento">
+        <div class="tile value-card" data-chart>
             <script type="application/json" data-points>@Html.Raw(json)</script>
             <div class="value-top">
                 <div>
@@ -56,8 +65,8 @@ else
             <svg class="chart" viewBox="0 0 800 180" preserveAspectRatio="none" role="img" aria-label="What your collection was worth over time">
                 <defs>
                     <linearGradient id="value-fill" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0" stop-color="var(--accent)" stop-opacity=".32" />
-                        <stop offset="1" stop-color="var(--accent)" stop-opacity="0" />
+                        <stop offset="0" stop-color="var(--on-accent)" stop-opacity=".28" />
+                        <stop offset="1" stop-color="var(--on-accent)" stop-opacity="0" />
                     </linearGradient>
                 </defs>
                 <path class="chart-area" d="@area" fill="url(#value-fill)" data-area />
@@ -73,30 +82,56 @@ else
             {
                 <p class="faint small">The chart grows by a point a day: the price guide is checked every morning.</p>
             }
+            @if (home.Value > 0 && split.Count > 0)
+            {
+                <div class="split">
+                    <p class="small" style="font-weight:600;margin-bottom:8px">Where the value is</p>
+                    <div class="split-bar" role="img" aria-label="The value by platform">
+                        @for (var i = 0; i < split.Count; i++)
+                        {
+                            <i title="@split[i].Name · @Fmt.Euro(split[i].Value)" style="flex:@split[i].Value.ToString("0.##", CultureInfo.InvariantCulture); background:@split[i].Colour; animation-delay:@((200 + i * 60).ToString(CultureInfo.InvariantCulture))ms"></i>
+                        }
+                    </div>
+                    <div class="split-keys">
+                        @foreach (var s in split)
+                        {
+                            <span><i style="background:@s.Colour"></i>@s.Short <b>@Fmt.Euro(s.Value)</b></span>
+                        }
+                    </div>
+                </div>
+            }
         </div>
 
-        <div class="tiles stagger">
-            <div class="card tile">
-                <span class="tile-label">Items</span>
-                <b class="tile-num" data-count="@home.Items">@home.Items</b>
-                <span class="faint">@Fmt.Plural(home.Games, "game", "games") · @Fmt.Plural(home.Consoles, "console", "consoles")@(home.Extras > 0 ? $" · {home.Extras} more" : string.Empty)</span>
-            </div>
-            <div class="card tile">
-                <span class="tile-label">Complete in box</span>
+        <div class="tile t-lime ring-tile">
+            <svg class="ring" viewBox="0 0 120 120" role="img" aria-label="@completePct% of the games complete in box">
+                <circle class="ring-back" cx="60" cy="60" r="48" />
+                <circle class="ring-front" cx="60" cy="60" r="48" style="stroke-dasharray:@ringDash 302" />
+                <text x="60" y="67" text-anchor="middle">@completePct%</text>
+            </svg>
+            <div>
                 <b class="tile-num" data-count="@home.CompleteGames">@home.CompleteGames</b>
-                <span class="faint">@(home.Games > 0 ? $"{Math.Round(home.CompleteGames * 100m / home.Games, 0)}% of the games" : "no games yet")</span>
+                <p style="font-weight:600;font-size:15px;margin-top:4px">games complete in box</p>
+                <p class="tile-sub" style="opacity:.75">of @Fmt.Plural(home.Games, "game", "games")</p>
             </div>
-            <div class="card tile">
-                <span class="tile-label">Gain on paid</span>
-                <b class="tile-num @(home.Gain >= 0 ? "up" : "down")">@(home.GainBase > 0 ? Fmt.Percent(gainPct) : "—")</b>
-                <span class="faint">@(home.GainBase > 0 ? $"{Fmt.SignedEuro(home.Gain)} on what you paid" : "add what you paid to see it")</span>
-            </div>
-            <a class="card tile" href="/wishlist">
-                <span class="tile-label">Wishlist</span>
-                <b class="tile-num" data-count="@home.Wishlist">@home.Wishlist</b>
-                <span class="faint">@(home.WishlistUnderTarget > 0 ? $"{home.WishlistUnderTarget} at or under your alert price" : "nothing under your alert price")</span>
-            </a>
         </div>
+
+        <div class="tile t-tang gain-tile">
+            <span class="tile-label">Gain on what you paid</span>
+            <b class="tile-num">@(home.GainBase > 0 ? Fmt.Percent(gainPct) : "—")</b>
+            <span class="tile-sub">@(home.GainBase > 0 ? $"{Fmt.SignedEuro(home.Gain)} on {Fmt.Euro(home.GainBase)}" : "add what you paid to see it")</span>
+        </div>
+
+        <a class="tile t-ink wish-tile" href="/wishlist">
+            @Icons.Get("heart")
+            <b class="tile-num" data-count="@home.Wishlist">@home.Wishlist</b>
+            <span class="tile-sub">@(home.WishlistUnderTarget > 0 ? $"{home.WishlistUnderTarget} under your alert" : "on the wishlist")</span>
+        </a>
+
+        <a class="tile t-white items-tile" href="/collection">
+            <span class="tile-label">On the shelf</span>
+            <b class="tile-num" data-count="@home.Items">@home.Items</b>
+            <span class="tile-sub" style="color:var(--muted)">@Fmt.Plural(home.Games, "game", "games") · @Fmt.Plural(home.Consoles, "console", "consoles")@(home.Extras > 0 ? $" · {home.Extras} more" : string.Empty)</span>
+        </a>
     </section>
 
     @if (!home.PricesEnabled)
@@ -108,6 +143,27 @@ else
         <p class="faint small rise">@Fmt.Plural(home.Unpriced, "item has", "items have") no price yet: eBay had too few listings. Give it your own value, or other search words, on its page.</p>
     }
 
+    @if (home.Top.Count > 0)
+    {
+        <section class="rise d1">
+            <div class="section-head">
+                <h2>Most valuable</h2>
+                <a class="link" href="/collection?sort=value">See them all</a>
+            </div>
+            <div class="top-row">
+                @for (var i = 0; i < Math.Min(6, home.Top.Count); i++)
+                {
+                    var item = home.Top[i];
+                    <a class="top-card foil" href="/items/@item.Id" style="--foil-delay:@((i * 0.4m).ToString("0.0", CultureInfo.InvariantCulture))s">
+                        <partial name="_Cover" model="new CoverView(item)" />
+                        <span class="top-rank">@(i + 1)</span>
+                        <span class="top-foot"><b>@item.Name</b><span class="mono">@Fmt.Euro(item.Value)</span></span>
+                    </a>
+                }
+            </div>
+        </section>
+    }
+
     <section class="two-col">
         <div class="card rise d1">
             <div class="card-head">
@@ -115,36 +171,38 @@ else
                 <span class="faint small">value · items</span>
             </div>
             <ul class="bars">
+                @{ var bi = 0; }
                 @foreach (var p in home.Platforms.Take(8))
                 {
                     var platform = Platforms.Get(p.Key);
                     <li>
                         <a href="/collection?platform=@p.Key">
-                            <span class="bar-name"><i style="background:@platform.Colour"></i>@platform.Name</span>
-                            <span class="bar-track"><i style="width:@((p.Value / maxPlatform * 100m).ToString("0.#", CultureInfo.InvariantCulture))%; background:@platform.Colour"></i></span>
-                            <span class="bar-num mono">@Fmt.Euro(p.Value) <span class="faint">· @p.Count</span></span>
+                            <span class="bar-chip" style="background:@platform.Colour">@platform.Short</span>
+                            <span class="bar-mid">
+                                <span class="bar-name"><span>@platform.Name</span><small>@Fmt.Plural(p.Count, "piece", "pieces")</small></span>
+                                <span class="bar-track"><i style="width:@((p.Value / maxPlatform * 100m).ToString("0.#", CultureInfo.InvariantCulture))%; background:@platform.Colour; animation-delay:@((bi++ * 70).ToString(CultureInfo.InvariantCulture))ms"></i></span>
+                            </span>
+                            <span class="bar-num mono">@Fmt.Euro(p.Value)</span>
                         </a>
                     </li>
                 }
             </ul>
         </div>
 
-        <div class="card rise d1">
+        <div class="card ink rise d2">
             <div class="card-head">
-                <h2>Most valuable</h2>
-                <a class="link" href="/collection?sort=value">See all</a>
+                <h2>Just added</h2>
+                <a class="link" href="/collection?sort=added" style="color:var(--lime)">The whole shelf</a>
             </div>
-            @if (home.Top.Count == 0)
+            @if (home.Recent.Count == 0)
             {
-                <p class="faint">Nothing has a value yet.</p>
+                <p class="faint">Nothing yet.</p>
             }
             <ol class="ranked">
-                @for (var i = 0; i < home.Top.Count; i++)
+                @foreach (var item in home.Recent)
                 {
-                    var item = home.Top[i];
                     <li>
                         <a href="/items/@item.Id">
-                            <span class="rank mono">@(i + 1)</span>
                             <partial name="_Cover" model='new CoverView(item, ShowBadge: false, Css: "thumb")' />
                             <span class="ranked-text"><b>@item.Name</b><small>@Fmt.Sub(item)</small></span>
                             <span class="trend mono @Fmt.TrendCss(item.Trend)">@Fmt.Trend(item.Trend)</span>
@@ -155,20 +213,4 @@ else
             </ol>
         </div>
     </section>
-
-    @if (home.Recent.Count > 0)
-    {
-        <section class="rise d2">
-            <div class="section-head">
-                <h2>Recently added</h2>
-                <a class="link" href="/collection?sort=added">The whole shelf</a>
-            </div>
-            <div class="shelf">
-                @foreach (var item in home.Recent)
-                {
-                    <partial name="_Card" model="item" />
-                }
-            </div>
-        </section>
-    }
 }

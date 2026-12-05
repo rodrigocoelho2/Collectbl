@@ -321,3 +321,16 @@ public sealed class CoverRow
 /// <param name="LeaveLabel">The last option's label (add by hand, or leave as it is).</param>
 /// <param name="NeedCover">Whether only games with a cover are offered.</param>
 public sealed record CatalogPickerView(string Field, string Platform, List<CatalogGameDTO> Candidates, int Pick, string Query, string LeaveLabel, bool NeedCover);
+
+/// <summary>Check the values: every item with its flags.</summary>
+public sealed class ValueCheckPageModel : AppPageModel
+{
+    /// <summary>Gets or sets a value indicating whether the price guide is on.</summary>
+    public bool PricesEnabled { get; set; }
+
+    /// <summary>Gets or sets the rows, the ones to look at first.</summary>
+    public List<Collectbl.Website.Helpers.ValueRow> Rows { get; set; } = [];
+
+    /// <summary>Gets or sets the flagged rows as plain text.</summary>
+    public string Text { get; set; } = string.Empty;
+}

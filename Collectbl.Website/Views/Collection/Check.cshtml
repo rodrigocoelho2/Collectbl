@@ -1,0 +1,79 @@
+@model ValueCheckPageModel
+@using Collectbl.Library.Items
+@using Collectbl.Library.Platforms
+@{
+    Layout = "_App";
+    ViewData["Title"] = "Check the values";
+    var rows = Model.Rows;
+    var flagged = rows.Count(static r => r.Severity >= ValueLevel.Warn);
+    var noPrice = rows.Count(static r => r.Item.Value is null);
+    var own = rows.Count(static r => r.Item.ValueSource == ValueSource.Manual);
+    var fine = rows.Count - flagged;
+}
+
+<section class="page-head rise">
+    <div>
+        <h1>Check the values</h1>
+        <p class="soft">Every piece with its price and where it comes from. The ones worth a second look come first: open one to see the eBay listings behind it, give it other search words or your own value.</p>
+    </div>
+    <div class="head-actions">
+        <form method="post" action="/settings/check-prices">
+            @Html.AntiForgeryToken()
+            <button class="btn ghost" type="submit">@Icons.Get("refresh")Check every price now</button>
+        </form>
+        <a class="btn ghost" href="/collection">@Icons.Get("shelf")The shelf</a>
+    </div>
+</section>
+
+@if (!Model.PricesEnabled)
+{
+    <div class="msg rise">@Icons.Get("info")<p>The price guide is off, so only the values you type count. Add a free eBay keyset (see <a href="/settings#prices">Settings</a>).</p></div>
+}
+
+<section class="vc-summary rise d1">
+    <div class="tile t-white"><span class="tile-label">Pieces</span><b class="tile-num">@rows.Count</b></div>
+    <div class="tile t-lime"><span class="tile-label">Look fine</span><b class="tile-num">@fine</b></div>
+    <div class="tile t-sun"><span class="tile-label">Worth a look</span><b class="tile-num">@flagged</b></div>
+    <div class="tile t-pink"><span class="tile-label">No price</span><b class="tile-num">@noPrice</b></div>
+    <div class="tile t-ink"><span class="tile-label">Your own value</span><b class="tile-num">@own</b></div>
+</section>
+
+@if (flagged > 0)
+{
+    <details class="card rise d1">
+        <summary style="cursor:pointer;font-weight:700">The ones worth a look, as text</summary>
+        <p class="faint small" style="margin-top:8px">One a line: name, platform, region, what you have, the value, each price with its listings, and the flags. Handy to paste somewhere.</p>
+        <textarea readonly rows="8" class="mono" style="margin-top:10px;font-size:12.5px;white-space:pre;overflow-x:auto">@Model.Text</textarea>
+    </details>
+}
+
+<ol class="vc-rows rise d2">
+    @foreach (var row in rows)
+    {
+        var item = row.Item;
+        var platform = Platforms.Get(item.PlatformKey);
+        var css = row.Severity switch { ValueLevel.Bad => "bad", ValueLevel.Warn => "flagged", _ => string.Empty };
+        <li>
+            <a class="vc-row @css" href="/items/@item.Id">
+                <partial name="_Cover" model='new CoverView(item, ShowBadge: false, Css: "thumb")' />
+                <span class="vc-what">
+                    <b>@item.Name</b>
+                    <span class="faint small">@platform.Short · @Copies.Label(item.Region) · @Copies.Label(item.Completeness)@(item.Variant is { } v ? $" · {v}" : string.Empty)@(row.Listings > 0 ? $" · {Fmt.Plural(row.Listings, "listing", "listings")}" : string.Empty)</span>
+                    @if (row.Flags.Count > 0)
+                    {
+                        <span class="vc-flags">
+                            @foreach (var f in row.Flags)
+                            {
+                                <span class="vc-flag @(f.Level == ValueLevel.Bad ? "bad" : f.Level == ValueLevel.Info ? "ok" : string.Empty)">@f.Text</span>
+                            }
+                        </span>
+                    }
+                </span>
+                <span class="vc-nums">
+                    <b>@Fmt.Euro(item.Value)</b>
+                    <span class="faint small mono">L @Fmt.Euro(item.Loose) · C @Fmt.Euro(item.Complete) · S @Fmt.Euro(item.Sealed)</span>
+                </span>
+            </a>
+        </li>
+    }
+</ol>

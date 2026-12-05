@@ -7,19 +7,19 @@ namespace Collectbl.Library.Themes;
 public static class Accents
 {
     /// <summary>The default (no key saved).</summary>
-    public const string Default = "amber";
+    public const string Default = "iris";
 
     /// <summary>Every theme: its key, its name and its main colour (for the swatch), in the order offered.</summary>
     public static readonly IReadOnlyList<Accent> All =
     [
-        new("amber", "Amber", "#F2B84B"),
-        new("mint", "Mint", "#8BD3C7"),
-        new("coral", "Coral", "#E8707A"),
-        new("iris", "Iris", "#9B8CFF"),
-        new("sky", "Sky", "#6CB8FF"),
-        new("lime", "Lime", "#B6E36B"),
-        new("rose", "Rose", "#F49AC2"),
-        new("ember", "Ember", "#FB923C"),
+        new("iris", "Violet", "#6C47FF"),
+        new("sky", "Blue", "#1F6FEB"),
+        new("coral", "Coral", "#FF5A6E"),
+        new("ember", "Tangerine", "#FF6B2C"),
+        new("amber", "Amber", "#F5A524"),
+        new("lime", "Lime", "#A6E22E"),
+        new("mint", "Mint", "#2BC48A"),
+        new("rose", "Pink", "#FF8AD8"),
     ];
 
     /// <summary>Whether a key is a theme.</summary>
