@@ -157,4 +157,52 @@ public sealed class PriceEstimatorTests
         Assert.True(cut.Length <= EbayClient.MaxQuery);
         Assert.DoesNotContain("(", cut);
     }
+
+    [Theory]
+    [InlineData("Dark Souls III PC DVD PAL", true)]
+    [InlineData("Dark Souls III Collector's Edition PC", false)]
+    [InlineData("Dark Souls 3 III Edicion Coleccionista PC", false)]
+    [InlineData("Dark Souls III Steelbook Edition PC", false)]
+    [InlineData("Dark Souls III Limited Edition PC", false)]
+    public void Fits_AnotherEditionIsAnotherProduct(string title, bool expected)
+    {
+        var souls = new PricedProduct(ItemKind.Game, "pc", Region.Pal, "Dark Souls III", null, "dark souls iii");
+        Assert.Equal(expected, PriceEstimator.Fits(souls, ListingText.Normalize(title)));
+    }
+
+    [Fact]
+    public void Fits_AnEditionTheItemNamesCounts()
+    {
+        var collector = new PricedProduct(ItemKind.Game, "pc", Region.Pal, "Dark Souls III", "Collector's Edition", "dark souls iii");
+        Assert.True(PriceEstimator.Fits(collector, ListingText.Normalize("Dark Souls III Collector's Edition PC")));
+    }
+
+    [Theory]
+    [InlineData("Consola PS5 PlayStation 5 825GB", true)]
+    [InlineData("PlayStation 5 Slim consola", true)]
+    [InlineData("Consola PS5 Pro 2TB", false)]
+    [InlineData("PS5 Digital Edition consola", false)]
+    [InlineData("PS5 consola + 2 juegos", false)]
+    [InlineData("Pack PS5 con mando extra", false)]
+    public void Fits_APlainConsoleIsNotAProOrAPack(string title, bool expected)
+    {
+        var ps5 = new PricedProduct(ItemKind.Console, "ps5", Region.Pal, "PlayStation 5", null, "PlayStation 5");
+        Assert.Equal(expected, PriceEstimator.Fits(ps5, ListingText.Normalize(title)));
+    }
+
+    [Theory]
+    [InlineData("Nintendo Switch Lite turquesa", true)]
+    [InlineData("Nintendo Switch OLED blanca", false)]
+    public void Fits_TheConsolesModel(string title, bool expected)
+    {
+        var lite = new PricedProduct(ItemKind.Console, "switch", Region.Pal, "Nintendo Switch Lite", "Lite", "Nintendo Switch Lite");
+        Assert.Equal(expected, PriceEstimator.Fits(lite, ListingText.Normalize(title)));
+    }
+
+    [Fact]
+    public void Fits_AConsoleEditionIsStillThatConsole()
+    {
+        var pokeball = new PricedProduct(ItemKind.Console, "3ds", Region.Pal, "Nintendo 2DS XL", "2DS XL Poké Ball Edition", "Nintendo 2DS XL");
+        Assert.True(PriceEstimator.Fits(pokeball, ListingText.Normalize("New Nintendo 2DS XL Poke Ball Edition edicion limitada")));
+    }
 }

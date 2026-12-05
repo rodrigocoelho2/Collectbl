@@ -131,6 +131,25 @@ internal static class PriceEstimator
 
     private static readonly string[] ConsoleWords = ["consola", "console", "konsole"];
 
+    // Editions that are another product, priced apart: a listing naming one counts only when the item names it too.
+    private static readonly string[] EditionWords =
+    [
+        "collector", "collectors", "coleccionista", "coleccion edicion", "sammler", "sammleredition", "collector s",
+        "limited", "limitada", "limitee", "limitata", "steelbook", "deluxe", "premium edition", "edicion premium",
+        "ultimate edition", "edicion ultimate", "special edition", "edicion especial", "launch edition", "day one",
+        "art book", "artbook", "figure edition",
+    ];
+
+    // Console models: a listing naming one counts only when the item's name or variant names it too.
+    private static readonly string[] ModelWords = ["pro", "digital", "oled", "lite", "xl", "ll", "mini", "sp", "micro", "slim"];
+
+    // Consoles sold with games or extras: "PS5 + 2 juegos", "Switch 2 pack Mario Kart".
+    private static readonly string[] ConsolePackWords =
+    [
+        "pack", "juego", "juegos", "juego incluido", "mario kart", "games", "spielen", "jeux", "giochi", "2 mandos",
+        "dos mandos", "2 controllers", "two controllers",
+    ];
+
     private static readonly string[] AccessoryWords =
     [
         "mando", "controller", "control pad", "gamepad", "joystick", "cable", "cargador", "charger", "netzteil",
@@ -253,6 +272,9 @@ internal static class PriceEstimator
             return false;
         }
 
+        // What the item itself is called: its name, its variant and any words searched for it.
+        var own = ListingText.Normalize(string.Join(' ', product.Name, product.Variant, product.CustomQuery ? product.Query : null));
+
         switch (product.Kind)
         {
             case ItemKind.Game:
@@ -266,11 +288,21 @@ internal static class PriceEstimator
                     return false;
                 }
 
+                if (EditionWords.Any(w => ListingText.HasAny(text, [w]) && !ListingText.HasAny(own, [w])))
+                {
+                    return false;   // a collector's or limited edition is another product
+                }
+
                 break;
             case ItemKind.Console:
-                if (ListingText.HasAny(text, BundleWords))
+                if (ListingText.HasAny(text, BundleWords) || ListingText.HasAny(text, ConsolePackWords))
                 {
                     return false;
+                }
+
+                if (ModelWords.Any(w => w != "slim" && ListingText.HasAny(text, [w]) && !ListingText.HasAny(own, [w])))
+                {
+                    return false;   // a PS5 Pro or a Digital Edition for a plain PS5; an OLED for a Lite
                 }
 
                 if (ListingText.HasAny(text, AccessoryWords) && !ListingText.HasAny(text, ConsoleWords))
