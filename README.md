@@ -102,7 +102,7 @@
 - **Accounts for the house**: the first account (protected by a setup key) is the admin and can remove accounts.
   Sign-ups can be closed.
 - **Phone and computer**: the same pages, a dock with a big **+** on the phone and a top bar on the computer; adds to
-  the Home Screen like an app. A bright, blocky look (colour tiles, foil cards) in Unbounded, Inter and JetBrains Mono, with **eight colours**
+  the Home Screen like an app. A warm dark look in Bricolage Grotesque, Inter and JetBrains Mono, with **eight colours**
   (Amber, Mint, Coral, Iris, Sky, Lime, Rose, Ember) in Settings that follow your account to every device.
 - **Works without the keys too**: without IGDB, games are added by name; without eBay, the values you type count.
 

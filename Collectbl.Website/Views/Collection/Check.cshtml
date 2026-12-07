@@ -31,11 +31,11 @@
 }
 
 <section class="vc-summary rise d1">
-    <div class="tile t-white"><span class="tile-label">Pieces</span><b class="tile-num">@rows.Count</b></div>
-    <div class="tile t-lime"><span class="tile-label">Look fine</span><b class="tile-num">@fine</b></div>
-    <div class="tile t-sun"><span class="tile-label">Worth a look</span><b class="tile-num">@flagged</b></div>
-    <div class="tile t-pink"><span class="tile-label">No price</span><b class="tile-num">@noPrice</b></div>
-    <div class="tile t-ink"><span class="tile-label">Your own value</span><b class="tile-num">@own</b></div>
+    <div class="tile vc-tile"><span class="tile-label">Pieces</span><b class="tile-num">@rows.Count</b></div>
+    <div class="tile vc-tile ok"><span class="tile-label">Look fine</span><b class="tile-num">@fine</b></div>
+    <div class="tile vc-tile warn"><span class="tile-label">Worth a look</span><b class="tile-num">@flagged</b></div>
+    <div class="tile vc-tile bad"><span class="tile-label">No price</span><b class="tile-num">@noPrice</b></div>
+    <div class="tile vc-tile"><span class="tile-label">Your own value</span><b class="tile-num">@own</b></div>
 </section>
 
 @if (flagged > 0)
