@@ -4,31 +4,46 @@
     var active = (string)ViewData["Tab"]!;
     var first = Model.IsFirstAccount && active == "create";
 
-    // The shelf behind the pitch: rows of cartridges, cases and boxes in the platforms' colours, sliding slowly.
-    var platforms = Platforms.All.Where(static p => p.Key != Platforms.OtherKey).ToList();
-    const int rows = 6;
-    const int perRow = 14;
-    string[] speeds = ["90s", "72s", "104s", "80s", "96s", "68s"];
-    var shelves = Enumerable.Range(0, rows)
-        .Select(r => Enumerable.Range(0, perRow).Select(i => platforms[((r * 5) + (i * 7)) % platforms.Count]).ToList())
-        .ToList();
+    // The table behind the pitch: a collection spread out on it (seen from above, tilted away), in the platforms'
+    // colours, each on what its games come on (a case, a cartridge or a card), with a disc spinning over it all.
+    var byKey = Platforms.All.ToDictionary(static p => p.Key);
+
+    // Each piece: which platform, how it sits (b = big 2×2, "" = one cell) and its small twist.
+    (string Key, string Shape, int Twist)[] pieces =
+    [
+        ("ps2", "b", -3), ("snes", "", 5), ("gba", "", -4), ("dc", "", 3), ("switch", "", -6), ("n64", "", 4), ("md", "b", 2),
+        ("gc", "", -3), ("gb", "", 6), ("ps1", "", -2), ("x360", "", 3), ("3ds", "", -5), ("nes", "", 2), ("wii", "", -4),
+        ("ps5", "", 5), ("saturn", "", -3), ("gbc", "", 4), ("ps4", "", -2), ("a2600", "b", 3), ("vita", "", -5), ("ms", "", 2),
+        ("xone", "", -4), ("psp", "", 5), ("gg", "", -2), ("wiiu", "", 3), ("ps3", "", -5), ("switch2", "", 4), ("ds", "", -3),
+        ("xbox", "", 2), ("xsx", "", -4),
+    ];
 }
 <aside class="au-side">
-    <div class="wall" aria-hidden="true">
-        @for (var r = 0; r < shelves.Count; r++)
-        {
-            <div class="wall-row@(r % 2 == 1 ? " back" : string.Empty)" style="--speed:@speeds[r % speeds.Length]">
-                @* Every row twice in a row: sliding by half its width loops without a seam. *@
-                @for (var copy = 0; copy < 2; copy++)
+    <div class="table" aria-hidden="true">
+        <div class="table-plane">
+            @foreach (var (key, shape, twist) in pieces)
+            {
+                if (!byKey.TryGetValue(key, out var platform))
                 {
-                    foreach (var platform in shelves[r])
-                    {
-                        <div class="wall-tile @platform.Media" style="--tint:@platform.Colour"><span>@platform.Short</span></div>
-                    }
+                    continue;
                 }
-            </div>
-        }
+
+                <div class="tb-cell @shape" style="--tw:@(twist)deg">
+                    <div class="tb-piece m-@platform.Media" style="--tint:@platform.Colour">
+                        <span class="tb-label">@platform.Short</span>
+                    </div>
+                </div>
+            }
+        </div>
     </div>
+
+    <div class="au-disc" aria-hidden="true">
+        <div class="cd-tilt">
+            <div class="cd"></div>
+        </div>
+        <div class="cd-shadow"></div>
+    </div>
+
     <div class="au-veil"></div>
     <div class="au-copy">
         <a class="brand big" href="/sign-in">@Icons.Logo(40)<span>Collectbl</span></a>
@@ -40,12 +55,12 @@
             }
             else
             {
-                <h2 class="rise">Every cartridge, disc and console. And what it's worth.</h2>
+                <h2 class="rise">Every cartridge, disc and console.<br /><span>And what it's worth.</span></h2>
             }
             <ul class="au-points stagger">
-                <li>Your games and consoles on one shelf, loose, boxed or sealed</li>
-                <li>A price guide from eBay listings, checked every day</li>
-                <li>What your collection is worth, and how it moves</li>
+                <li>@Icons.Get("box")<span>Your games and consoles on one shelf, loose, boxed or sealed</span></li>
+                <li>@Icons.Get("tag")<span>A price guide from eBay listings, checked every day</span></li>
+                <li>@Icons.Get("chart")<span>What your collection is worth, and how it moves</span></li>
             </ul>
         </div>
         <p class="au-foot">Self-hosted · .NET 10 · SQL Server · Docker</p>

@@ -461,29 +461,99 @@ a.card:hover { border-color: var(--line-2); transform: translateY(-2px); }
 .empty-ico .ic { width: 26px; height: 26px; }
 
 /* ---------- Sign in ---------- */
-.au { min-height: 100vh; display: flex; flex-wrap: wrap; }
-.au-side { flex: 999 1 560px; min-width: 0; position: relative; overflow: hidden; min-height: 100vh; background: var(--bg-deep); }
-.wall { position: absolute; top: -20%; bottom: -20%; left: -20%; right: -20%; display: flex; flex-direction: column; justify-content: center; gap: 22px; transform: rotate(-7deg); }
-.wall-row { --speed: 90s; display: flex; gap: 14px; width: max-content; animation: wall-left var(--speed) linear infinite; will-change: transform; }
-.wall-row.back { animation-name: wall-right; }
-.wall-tile { --tint: #3A3D49; flex: none; width: 128px; aspect-ratio: 264 / 374; border-radius: 12px; display: flex; align-items: flex-end; padding: 12px 12px 12px 16px; position: relative; overflow: hidden; background: linear-gradient(150deg, color-mix(in srgb, var(--tint) 75%, #fff), color-mix(in srgb, var(--tint) 50%, #000)); }
-.wall-tile::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: var(--tint); }
-.wall-tile.cartridge { aspect-ratio: 5 / 6; }
-.wall-tile.card { aspect-ratio: 3 / 4; }
-.wall-tile span { font-family: var(--display); font-weight: 800; font-size: 17px; line-height: 1; color: rgba(255, 255, 255, .88); }
-.au-veil { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(10, 11, 14, .95) 0%, rgba(10, 11, 14, .82) 40%, rgba(10, 11, 14, .5) 78%, rgba(10, 11, 14, .65) 100%), linear-gradient(to top, rgba(10, 11, 14, .7), transparent 30%); }
-.au-copy { position: relative; min-height: 100vh; padding: 64px clamp(24px, 5vw, 72px); display: flex; flex-direction: column; justify-content: space-between; gap: 48px; }
-.au-pitch { max-width: 600px; display: flex; flex-direction: column; gap: 28px; }
-.au-pitch h2 { font-family: var(--display); font-size: clamp(42px, 5vw, 68px); font-weight: 800; line-height: .98; letter-spacing: -.035em; }
+.au { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr) clamp(440px, 34vw, 600px); }
+.au-side { position: relative; overflow: hidden; min-height: 100vh; isolation: isolate; container-type: inline-size;
+    background: radial-gradient(90% 80% at 72% 42%, #23252E 0%, #17191F 44%, var(--bg-deep) 100%); }
+/* The mat's fine grid */
+.au-side::before { content: ""; position: absolute; inset: 0; z-index: -1; opacity: .6; pointer-events: none;
+    background: repeating-linear-gradient(0deg, rgba(255, 255, 255, .022) 0 1px, transparent 1px 22px), repeating-linear-gradient(90deg, rgba(255, 255, 255, .022) 0 1px, transparent 1px 22px); }
+
+/* The table, seen from above and tilted away: the collection lies on it, each piece with its thickness (stacked shadows) */
+.table { position: absolute; inset: 0; perspective: 1600px; perspective-origin: 70% 30%; pointer-events: none; }
+.table-plane { --cell: clamp(88px, 11cqw, 196px); position: absolute; left: 47%; top: -6%; display: grid; grid-template-columns: repeat(6, var(--cell)); grid-auto-rows: var(--cell); grid-auto-flow: dense; gap: calc(var(--cell) * .17);
+    transform: rotateX(52deg) rotateZ(-28deg); transform-style: preserve-3d; animation: table-drift 40s ease-in-out infinite alternate; }
+@keyframes table-drift { to { translate: -90px 60px; } }
+.tb-cell { display: grid; place-items: center; transform: rotate(var(--tw, 0deg)); }
+.tb-cell.b { grid-column: span 2; grid-row: span 2; }
+.tb-piece { --tint: #3A3D49; --edge: color-mix(in srgb, var(--tint) 45%, #000); position: relative; display: flex;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 1px 2px 0 var(--edge), 2px 4px 0 var(--edge), 3px 6px 0 color-mix(in srgb, var(--tint) 38%, #000),
+        4px 8px 0 color-mix(in srgb, var(--tint) 32%, #000), 16px 30px 36px rgba(0, 0, 0, .55); }
+.tb-label { position: relative; font-family: var(--display); font-weight: 800; line-height: 1; letter-spacing: -.01em; color: rgba(255, 255, 255, .92); text-shadow: 0 1px 0 rgba(0, 0, 0, .25); white-space: nowrap; }
+
+/* A disc's case: portrait, the platform's band across the top, the spine down the left */
+.tb-piece.m-disc { height: 100%; aspect-ratio: 264 / 374; border-radius: 7%; padding: 5% 8%;
+    background: linear-gradient(to bottom, color-mix(in srgb, var(--tint) 72%, #000) 0 16%, transparent 16%),
+        radial-gradient(80% 60% at 70% 75%, color-mix(in srgb, var(--tint) 40%, #fff 25%), transparent 70%),
+        linear-gradient(150deg, color-mix(in srgb, var(--tint) 75%, #fff 25%), var(--tint) 50%, color-mix(in srgb, var(--tint) 55%, #000));
+    box-shadow: inset 6px 0 0 color-mix(in srgb, var(--tint) 60%, #000), inset 0 1px 0 rgba(255, 255, 255, .3), 1px 2px 0 var(--edge), 2px 4px 0 var(--edge),
+        3px 6px 0 color-mix(in srgb, var(--tint) 38%, #000), 16px 30px 36px rgba(0, 0, 0, .55); }
+.tb-piece.m-disc .tb-label { font-size: calc(var(--cell) * .085); }
+.tb-cell.b .tb-piece.m-disc .tb-label { font-size: calc(var(--cell) * .15); }
+
+/* A cartridge: wider, ridges along the top, a light label in the middle */
+.tb-piece.m-cartridge { width: 92%; aspect-ratio: 1 / 1.02; border-radius: 6% 6% 10% 10%; align-items: center; justify-content: center;
+    background: linear-gradient(to bottom, transparent 0 4%, rgba(0, 0, 0, .22) 4% 6%, transparent 6% 8%, rgba(0, 0, 0, .22) 8% 10%, transparent 10% 12%, rgba(0, 0, 0, .22) 12% 14%, transparent 14%),
+        linear-gradient(160deg, color-mix(in srgb, var(--tint) 55%, #fff 20%), color-mix(in srgb, var(--tint) 50%, #2A2C33) 60%, color-mix(in srgb, var(--tint) 35%, #000)); }
+.tb-piece.m-cartridge::before { content: ""; position: absolute; inset: 22% 12% 16%; border-radius: 6%;
+    background: linear-gradient(150deg, color-mix(in srgb, var(--tint) 75%, #fff 25%), var(--tint) 55%, color-mix(in srgb, var(--tint) 65%, #000)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14); }
+.tb-piece.m-cartridge .tb-label { font-size: calc(var(--cell) * .11); margin-top: 6%; }
+.tb-cell.b .tb-piece.m-cartridge .tb-label { font-size: calc(var(--cell) * .2); }
+
+/* A card: small, a corner cut, the label at the bottom */
+.tb-piece.m-card { width: 58%; aspect-ratio: 4 / 5; border-radius: 10%; align-items: flex-end; padding: 10%; clip-path: polygon(0 0, 78% 0, 100% 16%, 100% 100%, 0 100%);
+    background: linear-gradient(150deg, color-mix(in srgb, var(--tint) 75%, #fff 25%), var(--tint) 55%, color-mix(in srgb, var(--tint) 55%, #000)); }
+.tb-piece.m-card .tb-label { font-size: calc(var(--cell) * .085); }
+.tb-cell.b .tb-piece.m-card .tb-label { font-size: calc(var(--cell) * .15); }
+
+/* The disc spinning over the table */
+.au-disc { --size: clamp(110px, 11cqw, 210px); position: absolute; left: 76%; top: 44%; width: 0; height: 0; perspective: 1000px; pointer-events: none; }
+.cd-tilt { position: absolute; width: var(--size); height: var(--size); left: calc(var(--size) / -2); top: calc(var(--size) / -2);
+    transform: rotateX(58deg) rotateY(-14deg); transform-style: preserve-3d; animation: cd-hover 6.5s ease-in-out infinite; }
+@keyframes cd-hover { 50% { translate: 0 -18px; } }
+.cd { position: absolute; inset: 0; border-radius: 50%; animation: cd-spin 7s linear infinite;
+    background: radial-gradient(circle, transparent 0 7%, rgba(255, 255, 255, .7) 7% 8.5%, rgba(210, 216, 224, .85) 8.5% 16%, rgba(255, 255, 255, .25) 16% 17%, transparent 17%),
+        repeating-radial-gradient(circle, rgba(255, 255, 255, .05) 0 1px, transparent 1px 3px),
+        conic-gradient(from 10deg, #DCE1E8, #F6D9A6, #B8EEDD, #C3C6FF, #FFD0E4, #DCE1E8 25%, #E9ECF1 40%, #F7E6B2, #A9E6FF, #E0C7FF, #DCE1E8 75%, #EEF0F3);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, .45), 0 2px 0 #9AA0AA, 0 4px 0 #7C828C, 0 30px 40px rgba(0, 0, 0, .45);
+    -webkit-mask: radial-gradient(circle, transparent 0 7%, #000 7.2%); mask: radial-gradient(circle, transparent 0 7%, #000 7.2%); }
+@keyframes cd-spin { to { transform: rotate(360deg); } }
+/* The light on the disc stays where it is while it spins */
+.cd-tilt::after { content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none; mix-blend-mode: soft-light;
+    background: linear-gradient(120deg, transparent 30%, rgba(255, 255, 255, .95) 46%, transparent 58%);
+    -webkit-mask: radial-gradient(circle, transparent 0 17%, #000 17.2%); mask: radial-gradient(circle, transparent 0 17%, #000 17.2%); }
+.cd-shadow { position: absolute; left: calc(var(--size) * -.6); top: calc(var(--size) * .5); width: calc(var(--size) * 1.2); height: calc(var(--size) * .2); border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(0, 0, 0, .6), transparent); animation: cd-shadow 6.5s ease-in-out infinite; }
+@keyframes cd-shadow { 50% { transform: scale(.86); opacity: .7; } }
+
+/* The pitch stays readable: the mat darkens towards it */
+.au-veil { position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(90deg, rgba(10, 11, 14, .97) 0%, rgba(10, 11, 14, .93) 36%, rgba(10, 11, 14, .55) 56%, rgba(10, 11, 14, 0) 76%),
+        linear-gradient(to top, rgba(10, 11, 14, .85), transparent 28%), linear-gradient(to bottom, rgba(10, 11, 14, .6), transparent 22%); }
+.au-copy { position: relative; min-height: 100vh; padding: clamp(40px, 6vh, 72px) clamp(28px, 5vw, 88px); display: flex; flex-direction: column; justify-content: space-between; gap: 48px; }
+.au-pitch { max-width: min(560px, 62cqw); display: flex; flex-direction: column; gap: 32px; }
+.au-pitch h2 { font-family: var(--display); font-size: clamp(44px, 4.6vw, 76px); font-weight: 800; line-height: .98; letter-spacing: -.035em; }
+.au-pitch h2 span { color: var(--accent); }
 .au-pitch p { font-size: 18px; color: var(--soft); }
-.au-points { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 16px; font-size: 17px; color: var(--soft); }
+.au-points { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; font-size: 16.5px; color: var(--soft); }
 .au-points li { display: flex; gap: 14px; align-items: center; }
-.au-points li::before { content: ""; width: 10px; height: 10px; flex: none; border-radius: 3px; background: var(--accent); }
+.au-points li > .ic { flex: none; width: 36px; height: 36px; padding: 8px; border-radius: 11px; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent); }
 .au-foot { font-size: 13px; color: var(--muted); letter-spacing: .06em; }
-.au-main { flex: 1 1 420px; min-width: 0; display: flex; align-items: center; justify-content: center; padding: 64px clamp(20px, 4vw, 48px); background: var(--bg); }
-.au-form { width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 22px; }
-.au-head { display: flex; flex-direction: column; gap: 6px; }
-.au-head h1 { font-size: 36px; }
+
+/* Narrower panels (laptops): the table moves right and the mat darkens further, so the pitch stays clear */
+@container (max-width: 1100px) {
+    .table-plane { left: 62%; }
+    .au-disc { left: 80%; top: 22%; }
+}
+@media (min-width: 861px) { @container (max-width: 1100px) {
+    .au-veil { background: linear-gradient(90deg, rgba(10, 11, 14, .97) 0%, rgba(10, 11, 14, .92) 58%, rgba(10, 11, 14, .45) 74%, rgba(10, 11, 14, 0) 92%),
+        linear-gradient(to top, rgba(10, 11, 14, .85), transparent 28%), linear-gradient(to bottom, rgba(10, 11, 14, .6), transparent 22%); }
+} }
+
+/* The form, in its own column */
+.au-main { min-width: 0; display: flex; align-items: center; justify-content: center; padding: 64px clamp(28px, 4vw, 64px); background: var(--bg); border-left: 1px solid var(--line); box-shadow: -30px 0 60px rgba(0, 0, 0, .3); position: relative; z-index: 1; }
+.au-form { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 22px; }
+.au-head { display: flex; flex-direction: column; gap: 8px; }
+.au-head h1 { font-size: clamp(34px, 2.4vw, 42px); }
 .au-fine { text-align: center; color: var(--muted); font-size: 14.5px; }
 .au-fine a { color: var(--accent); font-weight: 600; }
 .au-or { display: flex; align-items: center; gap: 14px; color: var(--faint); font-size: 13px; }
@@ -538,8 +608,6 @@ a.card:hover { border-color: var(--line-2); transform: translateY(-2px); }
 @keyframes grow { from { transform: scaleX(0); } }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes sheen { to { background-position: -200% 0; } }
-@keyframes wall-left { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-@keyframes wall-right { from { transform: translateX(-50%); } to { transform: translateX(0); } }
 .rise { animation: rise .6s var(--ease) both; }
 .d1 { animation-delay: .07s; }
 .d2 { animation-delay: .14s; }
@@ -560,9 +628,6 @@ a.card:hover { border-color: var(--line-2); transform: translateY(-2px); }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
     ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
-    /* The shelf behind the sign-in form is only scenery: it keeps drifting, three times slower. */
-    .au-side .wall-row { animation: wall-left calc(var(--speed) * 3) linear infinite !important; }
-    .au-side .wall-row.back { animation-name: wall-right !important; }
 }
 
 /* ---------- Phones ---------- */
@@ -600,11 +665,16 @@ a.card:hover { border-color: var(--line-2); transform: translateY(-2px); }
     .new-cover { position: static; max-width: 180px; margin: 0 auto; }
     .dlg { max-height: calc(100vh - 20px); border-radius: 20px; }
     .dlg .item-form { padding: 18px; }
-    .au-side { min-height: 46vh; flex-basis: 100%; }
-    .au-copy { min-height: 46vh; padding: 40px 24px; gap: 28px; }
-    .au-pitch h2 { font-size: 40px; }
+    .au { grid-template-columns: minmax(0, 1fr); }
+    .au-side { min-height: 0; }
+    .au-copy { min-height: 340px; padding: 32px 24px 36px; gap: 28px; justify-content: flex-start; }
+    .au-pitch { max-width: 100%; }
+    .au-pitch h2 { font-size: 38px; }
     .au-points, .au-foot { display: none; }
-    .au-main { padding: 36px 20px 56px; }
+    .table-plane { --cell: 22cqw; left: 30%; top: -60%; }
+    .au-disc { --size: 22cqw; left: 84%; top: 24%; }
+    .au-veil { background: linear-gradient(90deg, rgba(10, 11, 14, .94) 0%, rgba(10, 11, 14, .6) 60%, rgba(10, 11, 14, .2) 100%), linear-gradient(to top, var(--bg), transparent 40%); }
+    .au-main { padding: 8px 20px 56px; border-left: 0; box-shadow: none; }
 }
 @media (max-width: 420px) {
     .value-big { font-size: 46px; }
