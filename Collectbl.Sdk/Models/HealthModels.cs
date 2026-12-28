@@ -19,4 +19,7 @@ public sealed class HealthDTO
 
     /// <summary>Gets or sets the eBay sites the price guide reads.</summary>
     public List<string> Sites { get; set; } = [];
+
+    /// <summary>Gets or sets a value indicating whether photos can be read (a Gemini key is set).</summary>
+    public bool AiEnabled { get; set; }
 }

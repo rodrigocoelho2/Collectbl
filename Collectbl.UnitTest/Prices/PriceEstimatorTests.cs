@@ -205,4 +205,43 @@ public sealed class PriceEstimatorTests
         var pokeball = new PricedProduct(ItemKind.Console, "3ds", Region.Pal, "Nintendo 2DS XL", "2DS XL Poké Ball Edition", "Nintendo 2DS XL");
         Assert.True(PriceEstimator.Fits(pokeball, ListingText.Normalize("New Nintendo 2DS XL Poke Ball Edition edicion limitada")));
     }
+
+    [Theory]
+    [InlineData("Consola PS5 + 2 juegos", true)]
+    [InlineData("PS5 + mando extra", true)]
+    [InlineData("Pokemon Yellow + manual", false)]
+    [InlineData("Pokemon Yellow Game Boy + caja + instrucciones", false)]
+    [InlineData("Pokemon Yellow Game Boy", false)]
+    public void ComesWithMore_ReadsThePlus(string title, bool expected) =>
+        Assert.Equal(expected, PriceEstimator.ComesWithMore(title));
+
+    [Fact]
+    public void EveryListingSaysWhyItDoesntCount()
+    {
+        var judged = PriceEstimator.Estimate(Yellow,
+        [
+            L("Pokemon Yellow Game Boy", 28m), L("Pokemon Yellow Game Boy", 30m), L("Pokemon Yellow Game Boy", 31m), L("Pokemon Yellow Game Boy", 32m),
+            L("Pokemon Yellow repro Game Boy", 9m), L("Pokemon Yellow Game Boy Advance", 20m), L("Pokemon Yellow Game Boy", 400m), L("Pokemon Yellow Game Boy", 75m),
+            L("Pokemon Yellow Game Boy + Pokemon Red", 60m),
+        ]).Judged;
+
+        Assert.Equal(9, judged.Count);
+        Assert.Equal(4, judged.Count(static j => j.State == ListingState.Counted));
+        Assert.Equal(2, judged.Count(static j => j.State == ListingState.Unsure));
+        Assert.All(judged.Where(static j => j.State != ListingState.Counted), static j => Assert.False(string.IsNullOrEmpty(j.Reason)));
+        Assert.Equal("Much dearer than the others", judged.Single(static j => j.Listing.Price == 400m).Reason);
+        Assert.Equal(ListingState.LeftOut, judged.Single(static j => j.Listing.Price == 400m).State);
+        Assert.Equal(ListingState.Unsure, judged.Single(static j => j.Listing.Price == 75m).State);
+    }
+
+    [Fact]
+    public void WhatAPersonSaid_AlsoHoldsForTheSameTitleListedAgain()
+    {
+        var known = ListingMemory.Empty with
+        {
+            TitleVerdicts = new Dictionary<string, ListingVerdict> { [ListingText.Normalize("Pokemon Yellow Game Boy + Pokemon Red")] = ListingVerdict.Mine },
+        };
+        var estimate = PriceEstimator.Estimate(Yellow, [L("Pokemon Yellow Game Boy", 30m), L("Pokemon Yellow Game Boy + Pokemon Red!", 40m)], "EUR", known);
+        Assert.Equal(35m, estimate.Loose);
+    }
 }

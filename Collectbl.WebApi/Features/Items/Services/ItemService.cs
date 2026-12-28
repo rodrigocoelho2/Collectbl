@@ -63,6 +63,18 @@ internal interface IItemService
     /// <param name="item">The account.</param>
     /// <returns>How many products are being checked.</returns>
     Task<ServiceApiResponse<ItemCheckDTO>> CheckAllAsync(ItemCheckRequest item);
+
+    /// <summary>
+    /// Says whether a listing is the same thing as an item, and works the price out again from the listings kept.
+    /// </summary>
+    /// <param name="item">The listing and what it is.</param>
+    /// <returns>The item's page.</returns>
+    Task<ServiceApiResponse<ItemDetailDTO>> ListingAsync(ItemListingRequest item);
+
+    /// <summary>The listings the guide isn't sure of, the ones that change a value the most first.</summary>
+    /// <param name="userId">The account.</param>
+    /// <returns>The questions.</returns>
+    Task<ServiceApiResponse<QuestionsDTO>> QuestionsAsync(string? userId);
 }
 
 /// <summary>
@@ -90,6 +102,9 @@ internal sealed class ItemService(
 {
     /// <summary>How far back the trend arrows compare.</summary>
     internal const int TrendDays = 30;
+
+    // The most Check asks at once.
+    private const int MaxQuestions = 12;
 
     private const string FieldName = "Name";
     private const string FieldPlatform = "Platform";
@@ -427,6 +442,46 @@ internal sealed class ItemService(
         return row is null ? await ItemNotFoundAsync<ItemDetailDTO>() : ServiceApiResponse<ItemDetailDTO>.Success(await DetailAsync(row));
     }
 
+    /// <inheritdoc />
+    public async Task<ServiceApiResponse<ItemDetailDTO>> ListingAsync(ItemListingRequest item)
+    {
+        if (!Guid.TryParse(item.UserId, out var id))
+        {
+            return await NoAccountAsync<ItemDetailDTO>(item.UserId);
+        }
+
+        var row = await itemRepository.GetAsync(id, item.ItemId, days.Today.AddDays(-TrendDays));
+        if (row is null)
+        {
+            return await ItemNotFoundAsync<ItemDetailDTO>();
+        }
+
+        if (!Enum.IsDefined(item.Verdict)
+            || item.ListingId is not { Length: > 0 and <= 60 } listingId
+            || !await priceRepository.VerdictAsync(row.ProductID, listingId, (byte)item.Verdict))
+        {
+            return ServiceApiResponse<ItemDetailDTO>.NotFound(await globalizationHelper.TranslateAsync(nameof(TranslationKeys.ListingNotFound)));
+        }
+
+        await priceService.RecountAsync(row.ProductID);
+        await valueService.SnapshotAsync(id);
+        row = await itemRepository.GetAsync(id, item.ItemId, days.Today.AddDays(-TrendDays));
+        return row is null ? await ItemNotFoundAsync<ItemDetailDTO>() : ServiceApiResponse<ItemDetailDTO>.Success(await DetailAsync(row));
+    }
+
+    /// <inheritdoc />
+    public async Task<ServiceApiResponse<QuestionsDTO>> QuestionsAsync(string? userId)
+    {
+        if (!Guid.TryParse(userId, out var id))
+        {
+            return await NoAccountAsync<QuestionsDTO>(userId);
+        }
+
+        var items = (await itemRepository.ListAsync(id, days.Today)).Where(static r => r.Status is (byte)ItemStatus.Owned or (byte)ItemStatus.Wishlist).ToList();
+        var all = ItemRules.Questions(items, await priceRepository.QuestionsAsync(id), DateTime.UtcNow);
+        return ServiceApiResponse<QuestionsDTO>.Success(new QuestionsDTO { Questions = [.. all.Take(MaxQuestions)], More = Math.Max(0, all.Count - MaxQuestions) });
+    }
+
     private bool IsStale(ItemRow row) =>
         row.CheckedAt is not { } at || DateTime.UtcNow - at > TimeSpan.FromHours(Math.Max(1, options.Value.PriceRefreshHours));
 
@@ -439,12 +494,22 @@ internal sealed class ItemService(
         {
             Item = ItemRules.ToDTO(row),
             History = [.. history.Select(static d => new PriceDayDTO { Day = DateOnly.FromDateTime(d.Day), Loose = d.Loose, Complete = d.Complete, Sealed = d.Sealed })],
-            Listings = [.. PriceService.ReadListings(row.Listings).Select(static l => new ListingDTO { Title = l.Title, Price = l.Price, Tier = l.Tier, Url = l.Url })],
+            Listings = await ListingsAsync(row),
             Query = custom ? row.SearchQuery!.Trim() : PriceService.DefaultQuery(kind, row.Name, row.PlatformKey, row.Variant),
             CustomQuery = custom,
             Sites = [.. options.Value.Marketplaces],
             PricesEnabled = priceService.Enabled,
         };
+    }
+
+    // The listings kept, with what was done with each. A guide from before they were kept has only the ones it counted.
+    private async Task<List<ListingDTO>> ListingsAsync(ItemRow row)
+    {
+        var now = DateTime.UtcNow;
+        var kept = (await priceRepository.ListingsAsync(row.ProductID)).Where(l => l.GoneAt is null || PriceService.IsSold(l, now)).ToList();
+        return kept.Count > 0
+            ? [.. kept.Select(ItemRules.ToListing)]
+            : [.. PriceService.ReadListings(row.Listings).Select(static l => new ListingDTO { Title = l.Title, Price = l.Price, Tier = l.Tier, Url = l.Url })];
     }
 
     private async Task<List<ApiValidationError>> ValidateAsync(ItemSaveRequest item)

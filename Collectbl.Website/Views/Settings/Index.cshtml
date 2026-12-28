@@ -19,14 +19,14 @@
             </div>
             <form class="push" method="post" action="/sign-out">
                 @Html.AntiForgeryToken()
-                <button class="btn ghost small" type="submit">@Icons.Get("logout")Sign out</button>
+                <button class="btn ghost small" type="submit">Sign out</button>
             </form>
         </div>
     </section>
 
     <section class="card rise d1">
         <h2>Colour</h2>
-        <p class="soft">The colour of buttons, charts and highlights. It follows your account to every device.</p>
+        <p class="soft">Pages take the colour of the piece on them. This is the colour of the others, on every device.</p>
         <div class="swatches" role="radiogroup" aria-label="Colour" data-accents>
             @foreach (var theme in Collectbl.Library.Themes.Accents.All)
             {
@@ -42,12 +42,12 @@
         <h2>Price guide</h2>
         @if (prices)
         {
-            <p class="status-line"><span class="dot on"></span>On: eBay listings from @string.Join(", ", Model.Health!.Sites.Select(static s => s.Replace("EBAY_", "eBay.", StringComparison.Ordinal).ToLowerInvariant())).</p>
-            <p class="soft">Every morning Collectbl searches eBay for everything on a shelf or a wishlist, keeps the listings that are that game (right platform and region; no reproductions, lots or empty boxes), and takes the middle price of the loose ones, the complete-in-box ones and the sealed ones. These are <b>asking prices</b>, usually a little over what things sell for. Your own value on an item always wins.</p>
+            <p class="status-line"><span class="dot on"></span>On: eBay listings from @string.Join(", ", Model.Health!.Sites.Select(static s => s.Replace("EBAY_", "eBay.", StringComparison.Ordinal).ToLowerInvariant().Replace("ebay", "eBay", StringComparison.Ordinal))).</p>
+            <p class="soft">Every morning Collectbl searches eBay for everything on a shelf or a wishlist, keeps the listings that are that game (right platform and region; no reproductions, lots or empty boxes), and takes the middle price of the loose ones, the complete ones and the sealed ones. A listing that disappears was <b>probably sold</b>, so its price weighs three times an asking price, for 90 days. eBay doesn't share real sales, so this is an approximation that gets better week by week. Your own value on a piece always wins.</p>
             <form method="post" action="/settings/check-prices" class="settings-actions">
                 @Html.AntiForgeryToken()
-                <button class="btn ghost" type="submit">@Icons.Get("refresh")Check every price now</button>
-                <a class="btn ghost" href="/collection/check">@Icons.Get("check")Check the values</a>
+                <button class="btn ghost" type="submit">Check every price now</button>
+                <a class="btn ghost" href="/collection/check">Check the values</a>
                 <span class="faint small">Doesn't wait for the morning: everything is searched again in the background, a few a second.</span>
             </form>
         }
@@ -60,6 +60,18 @@
                 <li>In <b>Application Keys</b>, create a <b>Production</b> keyset. When it asks about marketplace account deletion notifications, choose to opt out (Collectbl keeps no eBay user data).</li>
                 <li>Put the <b>App ID</b> and the <b>Cert ID</b> in <code>.env</code> as <code>EBAY_CLIENT_ID</code> and <code>EBAY_CLIENT_SECRET</code>, and update Collectbl.</li>
             </ol>
+        }
+    </section>
+
+    <section class="card rise d1">
+        <h2>Photos</h2>
+        @if (Model.Health?.AiEnabled == true)
+        {
+            <p class="status-line"><span class="dot on"></span>On: <a class="link" href="/add?mode=photo">take a photo of a shelf</a> and Gemini reads the names.</p>
+        }
+        else
+        {
+            <p class="status-line"><span class="dot"></span>Off. Put a Gemini key in <code>.env</code> as <code>COLLECTBL_AI_API_KEY</code> (the one Kardia uses works) and update Collectbl.</p>
         }
     </section>
 

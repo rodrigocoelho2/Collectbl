@@ -1,0 +1,116 @@
+@model PriceView
+@using System.Globalization
+@using Collectbl.Library.Items
+@{
+    var item = Model.Item;
+    var detail = Model.Detail;
+    var home = ViewData["Home"] is true;
+    var manual = item.ValueSource == ValueSource.Manual;
+    string Pct(decimal x) => x.ToString("0.##", CultureInfo.InvariantCulture) + "%";
+    string About(ListingDTO l) => l.GoneOn is { } day ? $"Went on {Fmt.ShortDate(day)}, probably sold"
+        : l.Verdict == ListingVerdict.NotMine ? "You left it out"
+        : l.State == ListingState.Counted ? (l.Verdict == ListingVerdict.Mine ? "You said it's the same" : "For sale now, counts")
+        : (l.Reason ?? "Left out");
+    var gain = item.Value is { } worth && item.PaidPrice is { } paid ? worth - paid : (decimal?)null;
+}
+<div class="price" data-price data-item="@item.Id">
+    @if (home)
+    {
+        <h2 class="panel-name">@item.Name</h2>
+        <p class="panel-sub">@Fmt.Sub(item)</p>
+    }
+    <div class="price-top">
+        <b class="price-big" data-roll="value">@Fmt.Euro(item.Value)</b>
+        <span class="price-trust">
+            @if (manual)
+            {
+                <b>Your own value</b><span>the guide says @Fmt.Euro(Copies.Value(item.Completeness, item.Loose, item.Complete, item.Sealed))</span>
+            }
+            else
+            {
+                <b>@Copies.Label(Model.Trust)</b>
+                <span>@(Model.Count > 0 ? Fmt.Plural(Model.Count, "listing", "listings") : detail.PricesEnabled ? "too few listings" : "the guide is off")@(Model.Sold > 0 ? $", {Model.Sold} sold" : string.Empty)</span>
+            }
+        </span>
+    </div>
+
+    @if (Model.Dots.Count > 0)
+    {
+        <div class="strip@(Model.Dots.Count > 18 ? " many" : string.Empty)" data-strip>
+            <i class="strip-band" style="left:@Pct(Model.BandFrom);width:@Pct(Model.BandWidth)"></i>
+            <i class="strip-line"></i>
+            @if (Model.Middle is { } middle)
+            {
+                <i class="strip-mid" style="left:@Pct(middle)"></i>
+            }
+            @foreach (var dot in Model.Dots)
+            {
+                var l = dot.Listing;
+                <button type="button" class="dot-hit r@(dot.Row)@(dot.Counts ? string.Empty : " out")@(l.GoneOn is not null ? " sold" : string.Empty)" style="left:@Pct(dot.X)" aria-label="@Fmt.Euro(l.Price), @About(l)" data-dot="@l.Id" data-title="@l.Title" data-amount="@Fmt.Euro(l.Price)" data-url="@l.Url" data-about="@About(l)" data-counts="@(dot.Counts ? "true" : "false")"><i></i></button>
+            }
+        </div>
+        <div class="strip-foot"><span>@Fmt.Euro(Model.Low)</span><span>@(Model.Dots.Any(static d => d.Listing.Id.Length > 0) ? Model.Sold > 0 ? "Tap one. ◆ probably sold" : "Each dot is a listing. Tap one." : "Each dot is a listing.")</span><span>@Fmt.Euro(Model.High)</span></div>
+        <div class="picked" data-picked hidden>
+            <p><a data-picked-title target="_blank" rel="noopener noreferrer"></a><span><b data-picked-price></b> <span data-picked-about></span></span></p>
+            <button type="button" class="btn" data-picked-act></button>
+        </div>
+    }
+    else if (detail.PricesEnabled)
+    {
+        <p class="price-note">@(detail.Checking ? "Asking eBay…" : "eBay has too few of these right now. Other search words often help, or give it your own value.")</p>
+    }
+
+    @if (home)
+    {
+        <dl class="facts">
+            @if (item.PaidPrice is not null)
+            {
+                <div><dt>You paid</dt><dd>@Fmt.Euro(item.PaidPrice)</dd></div>
+            }
+            @if (gain is { } g)
+            {
+                <div><dt>@(g >= 0 ? "Up since" : "Down since")</dt><dd>@Fmt.Euro(Math.Abs(g))</dd></div>
+            }
+            @if (item.Location is { } where)
+            {
+                <div><dt>Kept in</dt><dd>@where</dd></div>
+            }
+        </dl>
+        <a class="btn wide" href="/items/@item.Id">Take a closer look</a>
+    }
+    else
+    {
+        @if (Model.Finish is { } finish)
+        {
+            <p class="price-note" data-finish>@finish</p>
+        }
+        <div class="tiers" aria-label="The guide's prices">
+            @foreach (var (label, price, count) in new[] { ("Loose", item.Loose, item.LooseCount), ("Complete", item.Complete, item.CompleteCount), ("Sealed", item.Sealed, item.SealedCount) })
+            {
+                <span class="tier"><small>@label</small><b>@Fmt.Euro(price)</b><small>@(count > 0 ? Fmt.Plural(count, "listing", "listings") : "too few")</small></span>
+            }
+        </div>
+        @if (Model.LeftOut.Count > 0)
+        {
+            <section class="left-out">
+                <h2>Left out automatically</h2>
+                @foreach (var group in Model.LeftOut)
+                {
+                    <details name="left-out">
+                        <summary><span>@group.Reason</span><span>@group.Listings.Count</span></summary>
+                        <ul>
+                            @foreach (var l in group.Listings.Take(8))
+                            {
+                                <li>
+                                    <a href="@l.Url" target="_blank" rel="noopener noreferrer">@l.Title</a>
+                                    <b>@Fmt.Euro(l.Price)</b>
+                                    <button type="button" class="btn ghost small" data-verdict="Mine" data-listing="@l.Id">It's the same</button>
+                                </li>
+                            }
+                        </ul>
+                    </details>
+                }
+            </section>
+        }
+    }
+</div>

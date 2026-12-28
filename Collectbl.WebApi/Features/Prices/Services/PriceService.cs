@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Collectbl.Library.Enums;
 using Collectbl.Library.Platforms;
+using Collectbl.Library.Prices;
 using Collectbl.WebApi.Extensions.Time;
 using Collectbl.WebApi.Features.Prices.Models.Entities;
 using Collectbl.WebApi.Features.Prices.Repositories;
@@ -170,14 +171,9 @@ internal sealed class PriceService(
     {
         var settings = options.Value;
         var kind = (ItemKind)product.Kind;
-        var custom = !string.IsNullOrWhiteSpace(product.SearchQuery);
-        var query = custom ? product.SearchQuery!.Trim() : DefaultQuery(kind, product.Name, product.PlatformKey, product.Variant);
+        var (query, custom) = QueryOf(product);
         var sites = settings.Marketplaces;
-        var siteNames = string.Join(",", sites);
-        if (siteNames.Length > 20)
-        {
-            siteNames = siteNames[..20];
-        }
+        var siteNames = SiteNames();
 
         if (!Enabled)
         {
@@ -218,13 +214,148 @@ internal sealed class PriceService(
             return problem ?? "eBay didn't answer.";
         }
 
-        var estimate = PriceEstimator.Estimate(
-            new PricedProduct(kind, product.PlatformKey, (Region)product.Region, product.Name, product.Variant, WithoutAlternatives(query), custom),
-            listings,
-            Currency);
+        var known = await priceRepository.ListingsAsync(product.ProductID);
+        var gone = await GoneAsync(known, listings, cancellationToken);
+        var estimate = PriceEstimator.Estimate(Priced(product, query, custom), listings, Currency, Memory(known, gone, listings));
+        await priceRepository.SaveListingsAsync(product.ProductID, [.. estimate.Judged.Select(j => ToRow(product.ProductID, j))], gone, seen: true);
+        await SaveEstimateAsync(product.ProductID, estimate, siteNames, query, asked: true);
 
-        await priceRepository.SaveAsync(new PriceSave(
-            product.ProductID,
+        if (logger.IsEnabled(LogLevel.Information))
+        {
+            logger.LogInformation(
+                "Price guide: {Name} ({Platform}) from {Found} listings: loose {Loose}, complete {Complete}, sealed {Sealed}; {Gone} gone",
+                product.Name, product.PlatformKey, listings.Count, estimate.Loose, estimate.Complete, estimate.Sealed, gone.Count);
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Works a product's prices out again from the listings kept, without asking eBay (after someone said something
+    /// about one of them).
+    /// </summary>
+    /// <param name="productId">The product.</param>
+    /// <returns>False when nothing is kept for it.</returns>
+    public async Task<bool> RecountAsync(int productId)
+    {
+        var product = await priceRepository.GetAsync(productId);
+        var known = await priceRepository.ListingsAsync(productId);
+        var forSale = known.Where(static r => r.GoneAt is null).ToList();
+        if (product is null || known.Count == 0)
+        {
+            return false;
+        }
+
+        var (query, custom) = QueryOf(product);
+        var listings = forSale.Select(static r => new Listing(r.ListingID, r.Title, r.Price, Currency, r.ConditionID, r.Url, r.Site));
+        var estimate = PriceEstimator.Estimate(Priced(product, query, custom), listings, Currency, Memory(known, [], []));
+        await priceRepository.SaveListingsAsync(productId, [.. estimate.Judged.Select(j => ToRow(productId, j))], [], seen: false);
+        await SaveEstimateAsync(productId, estimate, SiteNames(), query, asked: false);
+        return true;
+    }
+
+    /// <summary>
+    /// What is known about a product's listings, for the estimator.
+    /// </summary>
+    /// <param name="known">The listings kept.</param>
+    /// <param name="gone">The ones that just went.</param>
+    /// <param name="found">The ones for sale now (one listed again isn't a sale).</param>
+    /// <returns>The memory.</returns>
+    internal ListingMemory Memory(IReadOnlyList<ListingRow> known, IReadOnlyList<string> gone, IReadOnlyList<Listing> found)
+    {
+        var here = found.Select(static l => l.Id).ToHashSet(StringComparer.Ordinal);
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        var said = known.Where(static r => r.Verdict != 0).ToList();
+        return new ListingMemory(
+            said.ToDictionary(static r => r.ListingID, static r => (ListingVerdict)r.Verdict, StringComparer.Ordinal),
+            said.GroupBy(static r => ListingText.Normalize(r.Title)).ToDictionary(static g => g.Key, static g => (ListingVerdict)g.OrderByDescending(static r => r.LastSeen).First().Verdict, StringComparer.Ordinal),
+            known.ToDictionary(static r => r.ListingID, static r => r.FirstSeen, StringComparer.Ordinal),
+            [.. known.Where(r => !here.Contains(r.ListingID) && (IsSold(r, now) || (gone.Contains(r.ListingID) && Counted(r)))).Select(static r => ((PriceTier)r.Tier!.Value, r.Price))],
+            now);
+    }
+
+    /// <summary>
+    /// What a price would be from some of a product's listings kept (what Check says an answer changes).
+    /// </summary>
+    /// <param name="rows">The product's listings kept.</param>
+    /// <param name="tier">Loose, complete or sealed.</param>
+    /// <param name="plus">A listing to count as well.</param>
+    /// <param name="now">Now (UTC).</param>
+    /// <returns>The price, or null with too few listings.</returns>
+    internal static decimal? PriceFrom(IEnumerable<ListingRow> rows, PriceTier tier, ListingRow? plus, DateTime now)
+    {
+        var used = rows
+            .Where(r => r.Tier == (byte)tier && Counted(r) && r != plus && (r.GoneAt is null || IsSold(r, now)))
+            .Select(r => (r.Price, Weight: r.GoneAt is not null ? PriceEstimator.SoldWeight : now - r.FirstSeen > TimeSpan.FromDays(PriceEstimator.StaleDays) ? PriceEstimator.StaleWeight : PriceEstimator.AskingWeight))
+            .ToList();
+        if (plus is not null)
+        {
+            used.Add((plus.Price, PriceEstimator.AskingWeight));
+        }
+
+        return used.Count < PriceEstimator.MinListings ? null : PriceMath.Median(used.Select(static u => (u.Price, u.Weight)));
+    }
+
+    /// <summary>Whether a listing kept is one that counted and went in the last 90 days: probably a sale.</summary>
+    /// <param name="row">The listing.</param>
+    /// <param name="now">Now (UTC).</param>
+    /// <returns>True when it is.</returns>
+    internal static bool IsSold(ListingRow row, DateTime now) => row.GoneAt is { } at && now - at < TimeSpan.FromDays(SoldDays) && Counted(row);
+
+    /// <summary>For how many days a probable sale counts.</summary>
+    internal const int SoldDays = 90;
+
+    // The most listings asked about one by one in a check: the rest wait for the next day's.
+    private const int GoneChecks = 6;
+
+    private static bool Counted(ListingRow row) => row.State == (byte)ListingState.Counted && row.Tier is not null && row.Verdict != (byte)ListingVerdict.NotMine;
+
+    // The listings kept that the search didn't bring back: eBay is asked about each, as a search can also just miss one.
+    private async Task<List<string>> GoneAsync(IReadOnlyList<ListingRow> known, IReadOnlyList<Listing> found, CancellationToken cancellationToken)
+    {
+        var here = found.Select(static l => l.Id).ToHashSet(StringComparer.Ordinal);
+        var gone = new List<string>();
+        foreach (var row in known.Where(r => r.GoneAt is null && Counted(r) && !here.Contains(r.ListingID)).OrderBy(static r => r.LastSeen).Take(GoneChecks))
+        {
+            if (await ebay.IsForSaleAsync(row.Site.Length > 0 ? row.Site : options.Value.Marketplaces[0], row.ListingID, cancellationToken) == false)
+            {
+                gone.Add(row.ListingID);
+            }
+        }
+
+        return gone;
+    }
+
+    private static PricedProduct Priced(PriceTargetRow product, string query, bool custom) =>
+        new((ItemKind)product.Kind, product.PlatformKey, (Region)product.Region, product.Name, product.Variant, WithoutAlternatives(query), custom);
+
+    private static (string Query, bool Custom) QueryOf(PriceTargetRow product) => string.IsNullOrWhiteSpace(product.SearchQuery)
+        ? (DefaultQuery((ItemKind)product.Kind, product.Name, product.PlatformKey, product.Variant), false)
+        : (product.SearchQuery.Trim(), true);
+
+    private static ListingRow ToRow(int productId, JudgedListing judged) => new()
+    {
+        ProductID = productId,
+        ListingID = judged.Listing.Id,
+        Site = judged.Listing.Site,
+        Title = judged.Listing.Title.Trim(),
+        Price = judged.Listing.Price,
+        ConditionID = judged.Listing.ConditionId,
+        Url = judged.Listing.Url,
+        Tier = judged.Tier is { } tier ? (byte)tier : null,
+        State = (byte)judged.State,
+        Reason = judged.Reason,
+    };
+
+    private string SiteNames()
+    {
+        var names = string.Join(",", options.Value.Marketplaces);
+        return names.Length > 20 ? names[..20] : names;
+    }
+
+    private Task SaveEstimateAsync(int productId, PriceEstimate estimate, string siteNames, string query, bool asked) =>
+        priceRepository.SaveAsync(new PriceSave(
+            productId,
             estimate.Loose,
             estimate.LooseCount,
             estimate.Complete,
@@ -236,17 +367,8 @@ internal sealed class PriceService(
             query,
             estimate.Used.Count == 0 ? null : JsonSerializer.Serialize(estimate.Used, JsonOptions),
             null,
-            days.Today));
-
-        if (logger.IsEnabled(LogLevel.Information))
-        {
-            logger.LogInformation(
-                "Price guide: {Name} ({Platform}) from {Found} listings: loose {Loose}, complete {Complete}, sealed {Sealed}",
-                product.Name, product.PlatformKey, listings.Count, estimate.Loose, estimate.Complete, estimate.Sealed);
-        }
-
-        return null;
-    }
+            days.Today,
+            asked));
 
     // One site: in the category first; eBay's "any of" brackets dropped, then the category, when nothing comes back (or
     // when eBay refuses the search itself, e.g. a category that site doesn't have).

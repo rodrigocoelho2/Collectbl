@@ -1,0 +1,8 @@
+@model ItemDTO
+@using Collectbl.Library.Platforms
+@{
+    // A spine on the shelf: the first tap pulls it out (its name and value show above), the second opens it.
+    var platform = Platforms.Get(Model.PlatformKey);
+    var height = 100 + ((Model.Id * 7) % 13);
+}
+<a class="spine@(Model.Kind == ItemKind.Console ? " wide" : string.Empty)" href="/items/@Model.Id" aria-label="@Model.Name" style="--pc:@platform.Colour; --h:@(height)px" data-spine="@Model.Id" data-cover="@Model.CoverImageId" data-name="@Model.Name" data-sub="@Fmt.Sub(Model)" data-value="@Fmt.Euro(Model.Value)" data-vt="cover-@Model.Id"><span class="@(Fmt.Spine(Model).Length > 11 ? "long" : null)">@Fmt.Spine(Model)</span></a>

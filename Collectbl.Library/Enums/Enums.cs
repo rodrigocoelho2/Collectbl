@@ -150,3 +150,45 @@ public enum ValueSource
     /// <summary>The value typed on the item (it always wins).</summary>
     Manual,
 }
+
+/// <summary>What the price guide does with a listing.</summary>
+public enum ListingState
+{
+    /// <summary>It counts for the price.</summary>
+    Counted = 0,
+
+    /// <summary>Left out: it isn't this product (another edition, a lot, a copy…).</summary>
+    LeftOut = 1,
+
+    /// <summary>Left out until someone says: it might be something else (Check asks about it).</summary>
+    Unsure = 2,
+}
+
+/// <summary>What a person said about a listing.</summary>
+public enum ListingVerdict
+{
+    /// <summary>Nothing.</summary>
+    None = 0,
+
+    /// <summary>It's the same thing: count it.</summary>
+    Mine = 1,
+
+    /// <summary>It's something else: never count it.</summary>
+    NotMine = 2,
+}
+
+/// <summary>How much a price can be trusted, by how many listings it comes from.</summary>
+public enum PriceTrust
+{
+    /// <summary>No price.</summary>
+    None,
+
+    /// <summary>Three listings or fewer.</summary>
+    Thin,
+
+    /// <summary>Four to seven.</summary>
+    Fair,
+
+    /// <summary>Eight or more.</summary>
+    Solid,
+}

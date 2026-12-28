@@ -1,6 +1,6 @@
-/* Collectbl — the page scripts: covers that sharpen as they load, numbers that count up, the value chart's ranges,
-   the item page's parts and price guide, the live search and the barcode scanner of Add, and the colour swatches.
-   Everything also works without it, a little less smoothly. */
+/* Collectbl — the page scripts: the page's colour, the pieces you turn, swipe and open, the digits that roll, the
+   price strip and "not mine", the shelf's spines, Check's cards, the photo of a shelf, the shop's slider, the live
+   search and the barcode scanner. The pages also work without it, a little less smoothly. */
 'use strict';
 
 (function () {
@@ -80,23 +80,533 @@
     const post = (url, body) => call(url, body || {});
     const get = url => call(url);
 
-    /* ---------- Numbers count up ---------- */
-    (function countUp() {
-        const items = $$('[data-count]');
-        if (!items.length || reduceMotion) return;
-        const start = performance.now();
-        const finals = items.map(el => ({ el, to: parseFloat(el.dataset.count), money: el.classList.contains('value-big') }));
-        function frame(now) {
-            const p = Math.min(1, (now - start) / 1000);
-            const eased = 1 - Math.pow(1 - p, 3);
-            finals.forEach(({ el, to, money }) => {
-                const value = p < 1 ? to * eased : to;
-                el.textContent = money ? euro(p < 1 ? Math.round(value) : value) : Math.round(value).toLocaleString('en-IE');
-            });
-            if (p < 1) requestAnimationFrame(frame);
+    /* ---------- The page's colour: the platform's at once, then the cover's ---------- */
+    const root = document.documentElement;
+    let colourTicket = 0;
+    async function paint(colour, cover) {
+        const ticket = ++colourTicket;
+        const known = cover && window.cbColour.get(cover);
+        root.style.setProperty('--c', known || colour);
+        if (cover && !known) {
+            const read = await window.cbColour.read(cover);
+            if (read && ticket === colourTicket) root.style.setProperty('--c', read);
         }
-        requestAnimationFrame(frame);
+    }
+    if (root.dataset.pageCover) paint(getComputedStyle(root).getPropertyValue('--c'), root.dataset.pageCover);
+    // The spines and the pieces take their cover's colour too, a few at a time.
+    (async () => {
+        const wanted = $$('[data-spine][data-cover], [data-ring-item][data-cover], [data-ask][data-cover], .closeup .pc').filter(el => el.dataset.cover || el.matches('.pc'));
+        for (const el of wanted) {
+            const colour = await window.cbColour.read(el.dataset.cover || root.dataset.pageCover);
+            if (colour) (el.matches('[data-spine], .pc') ? el : $('.pc', el))?.style.setProperty('--pc', colour);
+        }
     })();
+
+    /* ---------- Digits that roll ---------- */
+    function roll(el, text) {
+        if (!el) return;
+        text = String(text);
+        const before = el.dataset.text ?? '';
+        el.dataset.text = text;
+        if (reduceMotion) { el.textContent = text; return; }
+        el.setAttribute('aria-label', text);
+        const chars = [...text];
+        if (before.length !== text.length || !$('.reel', el)) {
+            const from = [...before.padStart(text.length, '0')];
+            el.innerHTML = chars.map((ch, i) => /\d/.test(ch)
+                ? `<span class="reel" aria-hidden="true"><i style="transform:translateY(${/\d/.test(from[i]) ? -from[i] : 0}em)">0\n1\n2\n3\n4\n5\n6\n7\n8\n9</i></span>`
+                : `<span class="reel" aria-hidden="true"><i>${esc(ch)}</i></span>`).join('');
+            el.getBoundingClientRect();
+        }
+        $$('.reel > i', el).forEach((i, k) => {
+            if (/\d/.test(chars[k])) { if (i.textContent.length < 10) i.textContent = '0\n1\n2\n3\n4\n5\n6\n7\n8\n9'; i.style.transform = `translateY(${-chars[k]}em)`; }
+            else { i.textContent = chars[k]; i.style.transform = ''; }
+        });
+    }
+    $$('[data-roll]').forEach(el => roll(el, el.textContent.trim()));
+
+    /* ---------- The horizon: a value over time, as one soft line ---------- */
+    const day = text => new Date(text + 'T00:00:00Z').getTime();
+    function horizon(box, points) {
+        const line = $('.horizon-line', box), area = $('.horizon-area', box);
+        if (!line) return;
+        let series = points.length === 1 ? [{ t: points[0].t - 864e5, v: points[0].v }, points[0]] : points;
+        if (series.length < 2) { line.setAttribute('d', ''); area.setAttribute('d', ''); return; }
+        // Always the same number of points, so the line can move from one range to the next.
+        const N = 13, t0 = series[0].t, t1 = series[series.length - 1].t, ys = [];
+        for (let k = 0, i = 0; k < N; k++) {
+            const t = t0 + (t1 - t0) * k / (N - 1);
+            while (i < series.length - 2 && series[i + 1].t < t) i++;
+            const a = series[i], b = series[i + 1], f = b.t > a.t ? Math.min(1, Math.max(0, (t - a.t) / (b.t - a.t))) : 1;
+            ys.push(a.v + (b.v - a.v) * f);
+        }
+        const min = Math.min(...ys), max = Math.max(...ys), flat = max - min < Math.max(1, max * .01);
+        const y = v => (flat ? 140 : 215 - (v - min) / (max - min) * 180).toFixed(1), x = k => (k * 1000 / (N - 1)).toFixed(1);
+        let d = `M0,${y(ys[0])}`;
+        for (let k = 1; k < N; k++) { const m = ((k - .5) * 1000 / (N - 1)).toFixed(1); d += ` C${m},${y(ys[k - 1])} ${m},${y(ys[k])} ${x(k)},${y(ys[k])}`; }
+        line.setAttribute('d', d);
+        area.setAttribute('d', `${d} L1000,400 L0,400 Z`);
+    }
+    const readPoints = box => JSON.parse($('[data-points]', box)?.textContent || '[]').map(p => ({ t: day(p.d), v: p.v }));
+
+    /* ---------- A finger on something: how far it moved, and how it ended ---------- */
+    function drag(el, { move, end }) {
+        let x0 = null, dx = 0;
+        el.addEventListener('pointerdown', e => {
+            if (e.button || e.target.closest('a, button')) return;
+            x0 = e.clientX; dx = 0;
+            try { el.setPointerCapture(e.pointerId); } catch { /* already gone */ }
+        });
+        el.addEventListener('pointermove', e => {
+            if (x0 === null) return;
+            dx = e.clientX - x0;
+            if (Math.abs(dx) > 5) { el.classList.add('live'); move(dx); }
+        });
+        const stop = cancelled => e => {
+            if (x0 === null) return;
+            x0 = null;
+            el.classList.remove('live');
+            end(cancelled ? 0 : dx, e, cancelled);
+        };
+        el.addEventListener('pointerup', stop(false));
+        el.addEventListener('pointercancel', stop(true));
+        el.addEventListener('dragstart', e => e.preventDefault());
+    }
+
+    /* ---------- A piece on its stage: turn it, tap to open its box ---------- */
+    function stage(el) {
+        const pc = $('.pc', el);
+        if (!pc) return;
+        let spin = 0;
+        const lid = $('[data-lid]');
+        const inCloseup = !!el.closest('.closeup');
+        const canOpen = () => 'box' in pc.dataset && !('sealed' in pc.dataset);
+        const set = (extra = 0) => pc.style.setProperty('--ry', `${('open' in pc.dataset ? 14 : -26) + spin + extra}deg`);
+        const open = on => {
+            if (on) pc.dataset.open = ''; else delete pc.dataset.open;
+            if (lid) lid.textContent = on ? 'Close the box' : 'Open the box';
+            set();
+        };
+        const sync = () => { if (!canOpen()) open(false); if (lid && inCloseup) lid.hidden = !canOpen(); };
+        drag(el, {
+            move: dx => set(dx * .7),
+            end: (dx, e, cancelled) => {
+                if (Math.abs(dx) > 5) { spin += dx * .7; set(); return; }
+                if (cancelled) return;
+                if (canOpen()) open(!('open' in pc.dataset)); else { spin += 360; set(); }
+            },
+        });
+        if (window.matchMedia('(hover: hover)').matches && !reduceMotion) {
+            el.addEventListener('pointermove', e => {
+                if (el.classList.contains('live')) return;
+                const r = el.getBoundingClientRect();
+                set(((e.clientX - r.left) / r.width - .5) * 16);
+                pc.style.setProperty('--rx', `${-7 - ((e.clientY - r.top) / r.height - .5) * 10}deg`);
+            });
+            el.addEventListener('pointerleave', () => { set(); pc.style.removeProperty('--rx'); });
+        }
+        if (lid && inCloseup) lid.addEventListener('click', () => open(!('open' in pc.dataset)));
+        el.addEventListener('piece', sync);
+        sync();
+    }
+    $$('[data-stage]').forEach(stage);
+
+    /* ---------- The price panel: tap a listing, say it isn't yours, and the price moves ---------- */
+    async function panel(id, home) {
+        try {
+            const response = await fetch(`/items/${id}/panel${home ? '?home=true' : ''}`, { credentials: 'same-origin' });
+            return response.ok ? await response.text() : null;
+        } catch { return null; }
+    }
+    // Puts the new panel in, with the dots and the digits moving from where they were.
+    function swap(slot, html) {
+        const at = new Map($$('[data-dot]', slot).map(d => [d.dataset.dot, d.style.left]));
+        const bits = ['.strip-band', '.strip-mid'].map(q => [q, $(q, slot)?.getAttribute('style')]);
+        const was = $('.price-big', slot)?.dataset.text;
+        slot.innerHTML = html;
+        const big = $('.price-big', slot);
+        if (big) { const now = big.textContent.trim(); if (was) { big.dataset.text = was; } roll(big, now); }
+        if (!at.size || reduceMotion) return;
+        const moved = $$('[data-dot]', slot).filter(d => at.has(d.dataset.dot)).map(d => { const to = d.style.left; d.style.left = at.get(d.dataset.dot); return () => { d.style.left = to; }; });
+        bits.forEach(([q, style]) => { const el = $(q, slot); if (el && style) { const to = el.getAttribute('style'); el.setAttribute('style', style); moved.push(() => el.setAttribute('style', to)); } });
+        slot.getBoundingClientRect();
+        moved.forEach(go => go());
+    }
+    async function verdict(price, listing, what) {
+        const slot = price.parentElement;
+        const id = price.dataset.item;
+        price.style.pointerEvents = 'none';
+        const item = await post(`/items/${id}/listing`, { id: listing, verdict: what });
+        price.style.pointerEvents = '';
+        if (!item) return;
+        const html = await panel(id, slot.matches('[data-side]'));
+        if (html) swap(slot, html);
+        document.dispatchEvent(new CustomEvent('valued', { detail: item }));
+        try { sessionStorage.removeItem('cb-check'); } catch { /* no storage */ }
+    }
+    document.addEventListener('click', e => {
+        const dot = e.target.closest('[data-dot]');
+        if (dot) {
+            const price = dot.closest('[data-price]'), box = $('[data-picked]', price);
+            $$('[data-dot]', price).forEach(d => d.setAttribute('aria-pressed', d === dot ? 'true' : 'false'));
+            const title = $('[data-picked-title]', box);
+            title.textContent = dot.dataset.title;
+            if (dot.dataset.url) title.href = dot.dataset.url; else title.removeAttribute('href');
+            $('[data-picked-price]', box).textContent = dot.dataset.amount;
+            $('[data-picked-about]', box).textContent = dot.dataset.about;
+            const act = $('[data-picked-act]', box), counts = dot.dataset.counts === 'true';
+            act.textContent = counts ? 'Not mine' : 'Count it';
+            act.hidden = !dot.dataset.dot;
+            act.onclick = () => verdict(price, dot.dataset.dot, counts ? 'NotMine' : 'Mine');
+            box.hidden = false;
+            return;
+        }
+        const button = e.target.closest('[data-verdict]');
+        if (button) verdict(button.closest('[data-price]'), button.dataset.listing, button.dataset.verdict);
+    });
+
+    /* ---------- Home: the pieces in a ring, each with its own place, so a swipe carries on from the finger ---------- */
+    const studio = $('[data-studio]');
+    if (studio) {
+        const all = readPoints(studio);
+        const ring = $('[data-ring]', studio);
+        const items = $$('[data-ring-item]', ring);
+        const side = $('[data-side]', studio);
+        const spines = $$('[data-spine]', document.querySelector('.st-spines'));
+        const wide = window.matchMedia('(min-width: 861px)');
+        const n = items.length;
+        const mod = k => ((k % n) + n) % n;
+        let at = 0;
+        try { at = Math.max(0, items.findIndex(el => el.dataset.ringItem === sessionStorage.getItem('cb-piece'))); } catch { /* no storage */ }
+        const step = () => wide.matches ? Math.min(ring.clientWidth * .5, 300) : ring.clientWidth * .56;
+        function place(dx = 0) {
+            const scale = parseFloat(getComputedStyle(ring).getPropertyValue('--s')) || 1;
+            items.forEach((el, k) => {
+                let o = mod(k - at);
+                if (o > n / 2) o -= n;
+                const f = o + dx / step(), a = Math.abs(f);
+                const shown = Math.abs(o) <= 2;
+                el.style.display = shown ? 'block' : 'none';
+                if (!shown) return;
+                el.style.setProperty('--s', 1);
+                el.style.transform = `translateX(${(f * step()).toFixed(1)}px) scale(${(scale * (1 - Math.min(a, 2) * .34)).toFixed(3)})`;
+                el.style.opacity = a > 1.7 ? 0 : (1 - a * .35).toFixed(2);
+                el.style.filter = a < .05 ? '' : `blur(${(a * 3).toFixed(1)}px)`;
+                el.style.zIndex = 5 - Math.round(a);
+                $('.pc', el).style.setProperty('--ry', `${(-24 - f * 26).toFixed(1)}deg`);
+            });
+        }
+        const panels = new Map();
+        let loading;
+        async function show(id) {
+            clearTimeout(loading);
+            if (!wide.matches) return;
+            if (panels.has(id)) { swap(side, panels.get(id)); return; }
+            loading = setTimeout(async () => {
+                const html = await panel(id, true);
+                if (html && items[at].dataset.ringItem === id) { panels.set(id, html); swap(side, html); }
+            }, side.childElementCount ? 260 : 0);
+        }
+        function now(first) {
+            const el = items[at], d = el.dataset;
+            place();
+            paint(d.colour, d.cover);
+            $('[data-now-sub]').textContent = d.sub;
+            $('[data-now-name]').textContent = d.name;
+            $('[data-now-value]').textContent = d.value;
+            $('[data-now-link]').href = `/items/${d.ringItem}`;
+            spines.forEach(s => {
+                const on = s.dataset.spine === d.ringItem;
+                s.classList.toggle('on', on);
+                if (on) { const b = s.parentElement; b.scrollTo({ left: s.offsetLeft - b.clientWidth / 2 + s.offsetWidth / 2, behavior: first ? 'auto' : 'smooth' }); }
+            });
+            show(d.ringItem);
+            try { sessionStorage.setItem('cb-piece', d.ringItem); } catch { /* no storage */ }
+        }
+        const go = by => { at = mod(at + by); now(); };
+        drag(ring, {
+            move: dx => place(dx),
+            end: (dx, e, cancelled) => {
+                if (Math.abs(dx) > 5) { go(Math.abs(dx) < 44 ? 0 : Math.round(-dx / step()) || (dx < 0 ? 1 : -1)); return; }
+                if (cancelled) return;
+                const r = ring.getBoundingClientRect(), x = (e.clientX - r.left) / r.width;
+                if (x < .22) go(-1); else if (x > .78) go(1); else location.href = `/items/${items[at].dataset.ringItem}`;
+            },
+        });
+        ring.addEventListener('keydown', e => {
+            if (e.key === 'ArrowRight') go(1); else if (e.key === 'ArrowLeft') go(-1);
+            else if (e.key === 'Enter') location.href = `/items/${items[at].dataset.ringItem}`; else return;
+            e.preventDefault();
+        });
+        spines.forEach(s => s.addEventListener('click', e => {
+            if (e.metaKey || e.ctrlKey || s.classList.contains('on')) return;
+            const k = items.findIndex(el => el.dataset.ringItem === s.dataset.spine);
+            if (k >= 0) { e.preventDefault(); at = k; now(); }
+        }));
+        window.addEventListener('resize', () => { place(); if (!side.childElementCount) show(items[at].dataset.ringItem); });
+        document.addEventListener('valued', e => {
+            const el = items.find(x => x.dataset.ringItem === String(e.detail.id));
+            if (!el) return;
+            const amount = t => parseFloat(String(t).replace(/[^\d.]/g, '')) || 0;
+            const total = $('[data-roll=total]');
+            const change = (e.detail.value || 0) - amount(el.dataset.value);
+            el.dataset.value = euro(e.detail.value);
+            panels.delete(el.dataset.ringItem);
+            roll(total, euro(Math.round(amount(total.dataset.text) + change)));
+            $('[data-now-value]').textContent = el.dataset.value;
+        });
+        now(true);
+
+        const ago = { 31: 'than a month ago', 92: 'than three months ago', 366: 'than a year ago', 1827: 'than five years ago', 0: 'than when you started' };
+        function range(days) {
+            $$('[data-range]', studio).forEach(b => b.setAttribute('aria-pressed', Number(b.dataset.range) === days ? 'true' : 'false'));
+            const today = all.length ? all[all.length - 1].t : Date.now(), from = today - days * 864e5;
+            let points = days ? all.filter(p => p.t >= from) : all;
+            const before = days ? all.filter(p => p.t < from).pop() : null;
+            if (before) points = [{ t: from, v: before.v }, ...points];
+            horizon(studio, points);
+            if (all.length < 3) return;
+            const change = Math.round(points[points.length - 1].v - points[0].v);
+            const since = before || !days ? ago[days] : `since ${new Date(points[0].t).toLocaleDateString('en-IE', { day: 'numeric', month: 'long', timeZone: 'UTC' })}`;
+            const than = before || !days ? ago[days] : since.replace('since', 'than on');
+            $('[data-moved]').textContent = change === 0 ? `The same as ${than.replace('than ', '')}` : `${euro(Math.abs(change))} ${change > 0 ? 'more' : 'less'} ${than}`;
+        }
+        $$('[data-range]', studio).forEach(b => b.addEventListener('click', () => range(Number(b.dataset.range))));
+        range(92);
+    }
+
+    /* ---------- The shelf: the first tap pulls a spine out, the second opens it; typing dims the rest ---------- */
+    const pulled = $('[data-pulled]');
+    if (pulled) {
+        const spines = $$('[data-spine]');
+        const pull = s => {
+            spines.forEach(x => x.classList.toggle('on', x === s));
+            $('[data-pulled-name]').textContent = s.dataset.name;
+            $('[data-pulled-sub]').textContent = s.dataset.sub;
+            $('[data-pulled-value]').textContent = s.dataset.value;
+            $('[data-pulled-link]').href = s.href;
+            paint(getComputedStyle(s).getPropertyValue('--pc').trim(), s.dataset.cover);
+        };
+        spines.forEach(s => s.addEventListener('click', e => {
+            if (e.metaKey || e.ctrlKey || s.classList.contains('on')) return;
+            e.preventDefault();
+            pull(s);
+            if (pulled.getBoundingClientRect().bottom < 0) toast(`${s.dataset.name}, ${s.dataset.value}. Tap again to open it.`);
+        }));
+        pull(spines[0]);
+    }
+    const plain = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    $('[data-live-filter]')?.addEventListener('input', e => {
+        const words = plain(e.target.value).split(/\s+/).filter(Boolean);
+        const fits = t => words.every(w => plain(t).includes(w));
+        $$('[data-spine]').forEach(s => s.classList.toggle('dim', !fits(`${s.dataset.name} ${s.dataset.sub}`)));
+        $$('.board-box').forEach(b => { b.hidden = !$('[data-spine]:not(.dim)', b); });
+        $$('.shelf .card-item, .table tbody tr').forEach(c => { c.hidden = !fits(c.textContent); });
+    });
+
+    /* ---------- Close up: its price over the year, and what the copy has ---------- */
+    const closeup = $('.closeup');
+    const itemId = closeup?.dataset.item;
+    if (closeup) {
+        horizon(closeup, readPoints(closeup));
+        const slot = $('[data-price-slot]');
+        const pc = $('.pc', closeup);
+        const labels = { Loose: 'Loose', Boxed: 'Boxed, no manual', Complete: 'Complete in box', Sealed: 'New, sealed', PartsOnly: 'Box or manual only', Unknown: 'Nothing ticked yet' };
+        const parts = $('[data-parts]');
+        const attr = { hasItem: 'item', hasBox: 'box', hasManual: 'manual', isSealed: 'sealed' };
+        const draw = state => {
+            $$('[data-part]', parts).forEach(b => b.setAttribute('aria-pressed', state[b.dataset.part] ? 'true' : 'false'));
+            Object.entries(attr).forEach(([k, a]) => { if (state[k]) pc.dataset[a] = 'true'; else delete pc.dataset[a]; });
+            pc.closest('[data-stage]').dispatchEvent(new Event('piece'));
+        };
+        let busy = false;
+        parts.addEventListener('click', async e => {
+            const button = e.target.closest('[data-part]');
+            if (!button || busy) return;
+            const before = Object.fromEntries($$('[data-part]', parts).map(b => [b.dataset.part, b.getAttribute('aria-pressed') === 'true']));
+            const state = { ...before, [button.dataset.part]: !before[button.dataset.part] };
+            if (button.dataset.part === 'isSealed' && state.isSealed) state.hasItem = state.hasBox = state.hasManual = true;
+            if (button.dataset.part !== 'isSealed' && !state[button.dataset.part]) state.isSealed = false;
+            draw(state);
+            busy = true;
+            const item = await post(`/items/${itemId}/parts`, state);
+            if (!item) { draw(before); busy = false; return; }
+            const sub = $('[data-sub]');
+            sub.textContent = sub.textContent.replace(/·[^·]*$/, `· ${labels[item.completeness] || ''}`);
+            const html = await panel(itemId);
+            if (html) swap(slot, html);
+            busy = false;
+        });
+        // "Checking them again now…": the new price comes in by itself.
+        if ($('[data-checking]')) setTimeout(async () => {
+            const html = await panel(itemId);
+            if (html) swap(slot, html);
+            const note = $('[data-checking]');
+            if (note) note.textContent = 'Checked just now.';
+        }, 9000);
+        $('[data-back]')?.addEventListener('click', e => {
+            if (document.referrer.startsWith(location.origin) && history.length > 1 && !/\/add|\/items\//.test(new URL(document.referrer).pathname)) { e.preventDefault(); history.back(); }
+        });
+    }
+
+    /* ---------- Check: a card a listing, swiped left (not mine) or right (mine) ---------- */
+    const asks = $('[data-asks]');
+    if (asks) {
+        const cards = $$('[data-ask]', asks);
+        const said = [];
+        let k = 0;
+        const facing = () => {
+            const c = cards[k];
+            asks.classList.toggle('last', k === cards.length - 1);
+            if (!c) return;
+            c.hidden = false;
+            paint(c.dataset.colour, c.dataset.cover);
+            $('[data-ask-name]').textContent = c.dataset.name;
+            $('[data-ask-effect]').textContent = `${c.dataset.now} now, ${c.dataset.then} if it counts`;
+            $('[data-ask-left]').textContent = `${k + 1} of ${cards.length}`;
+        };
+        async function answer(what) {
+            const c = cards[k];
+            if (!c) return;
+            k++;
+            c.style.transform = `translateX(${what === 'Mine' ? 120 : -120}%) rotate(${what === 'Mine' ? 14 : -14}deg)`;
+            c.style.opacity = 0;
+            setTimeout(() => { c.hidden = true; }, 400);
+            const line = { name: c.dataset.name, from: c.dataset.now, to: c.dataset.now };
+            said.push(line);
+            facing();
+            const done = post(`/items/${c.dataset.ask}/listing`, { id: c.dataset.listing, verdict: what }).then(item => { if (item) line.to = euro(item.value); });
+            try { sessionStorage.removeItem('cb-check'); } catch { /* no storage */ }
+            if (k < cards.length) return;
+            await done;
+            asks.hidden = true;
+            $('[data-ask-title]').textContent = 'All sorted';
+            $('[data-ask-lead]').textContent = 'Thanks. Collectbl remembers, also when the same thing is listed again.';
+            const list = $('[data-answers]');
+            list.hidden = false;
+            list.innerHTML = said.map((l, i) => `<div style="animation-delay:${Math.min(i, 8) * 60}ms"><span>${esc(l.name)}</span><b>${esc(l.from === l.to ? l.to : `${l.from} → ${l.to}`)}</b></div>`).join('');
+            $$('[data-check-count]').forEach(el => { el.hidden = true; });
+        }
+        cards.forEach(c => drag(c, {
+            move: dx => { c.style.transform = `translateX(${dx}px) rotate(${dx * .05}deg)`; $('.pc', c).style.setProperty('--ry', `${-26 + dx * .4}deg`); },
+            end: dx => { if (Math.abs(dx) > 90) answer(dx > 0 ? 'Mine' : 'NotMine'); else c.style.transform = ''; },
+        }));
+        $$('[data-answer]', asks).forEach(b => b.addEventListener('click', () => answer(b.dataset.answer)));
+        document.addEventListener('keydown', e => {
+            if (e.target.matches('input, textarea, select') || k >= cards.length) return;
+            if (e.key === 'ArrowLeft') answer('NotMine'); else if (e.key === 'ArrowRight') answer('Mine');
+        });
+        facing();
+    }
+    // The number on Check's tab, asked for at most every ten minutes.
+    const counts = $$('[data-check-count]');
+    if (counts.length && !asks) {
+        const showCount = n => counts.forEach(el => { el.textContent = n; el.hidden = !n; });
+        let kept = null;
+        try { kept = JSON.parse(sessionStorage.getItem('cb-check') || 'null'); } catch { /* no storage */ }
+        if (kept && Date.now() - kept.at < 6e5) showCount(kept.n);
+        else setTimeout(async () => {
+            try {
+                const result = await (await fetch('/collection/check/count', { credentials: 'same-origin', headers: { Accept: 'application/json' } })).json();
+                if (!result.isValid) return;
+                showCount(result.data || 0);
+                sessionStorage.setItem('cb-check', JSON.stringify({ n: result.data || 0, at: Date.now() }));
+            } catch { /* the number just isn't there */ }
+        }, 600);
+    }
+    if ($('[data-checking-sets]')) setTimeout(() => { if (!document.hidden) location.reload(); }, 20000);
+
+    /* ---------- Add: a photo of a shelf ---------- */
+    const snap = $('[data-snap]');
+    if (snap && $('[data-snap-file]', snap)) {
+        const box = $('[data-snap-box]', snap), note = $('[data-snap-note]', snap), again = $('[data-snap-again]', snap);
+        let photo = null;
+        async function send() {
+            box.classList.add('busy');
+            again.hidden = true;
+            note.textContent = 'Reading the names…';
+            const data = await post('/add/photo', { image: photo, mimeType: 'image/jpeg' });
+            box.classList.remove('busy');
+            if (data && data.count) {
+                note.textContent = `Found ${data.count}. Looking them up…`;
+                const form = $('[data-snap-form]', snap);
+                form.elements.text.value = data.text;
+                form.requestSubmit();
+                return;
+            }
+            note.textContent = data ? data.problem || 'No names could be read. Get closer, with the light on the spines.' : 'That didn’t go through.';
+            again.hidden = false;
+        }
+        $('[data-snap-file]', snap).addEventListener('change', async e => {
+            const file = e.target.files[0];
+            if (!file) return;
+            try {
+                const picture = await createImageBitmap(file, { imageOrientation: 'from-image' });
+                const k = Math.min(1, 1800 / Math.max(picture.width, picture.height));
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.round(picture.width * k); canvas.height = Math.round(picture.height * k);
+                canvas.getContext('2d').drawImage(picture, 0, 0, canvas.width, canvas.height);
+                const url = canvas.toDataURL('image/jpeg', .85);
+                photo = url.slice(url.indexOf(',') + 1);
+                const img = $('[data-snap-img]', snap);
+                img.src = url; img.hidden = false;
+                $('[data-snap-label]', snap).hidden = true;
+                box.classList.add('done');
+                send();
+            } catch { toast('That file isn’t a photo Collectbl can open.', true); }
+            e.target.value = '';
+        });
+        again.addEventListener('click', send);
+    }
+
+    /* ---------- Add: "I'm in a shop" ---------- */
+    const dealSlot = $('[data-deal-slot]');
+    async function deal(href) {
+        dealSlot.innerHTML = '<p class="soft">Asking eBay what it goes for…</p>';
+        dealSlot.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+        let response = null, text = '';
+        try { response = await fetch(href.replace('/add/new', '/add/deal'), { credentials: 'same-origin' }); text = await response.text(); } catch { /* below */ }
+        if (!response?.ok || !(response.headers.get('content-type') || '').includes('html')) {
+            dealSlot.innerHTML = `<p class="price-note">${esc(response?.ok ? text : 'Can’t reach Collectbl right now.')}</p>`;
+            return;
+        }
+        dealSlot.innerHTML = text;
+        const box = $('[data-deal]', dealSlot);
+        paint(box.dataset.colour, box.dataset.cover);
+        if (box.dataset.cover) window.cbColour.read(box.dataset.cover).then(c => { if (c) $('.pc', box).style.setProperty('--pc', c); });
+        $$('[data-stage]', box).forEach(stage);
+        const range = $('[data-deal-range]', box);
+        if (!range) return;
+        const tiers = $$('[data-deal-tier]', box), say = $('[data-deal-verdict]', box), asked = $('[data-deal-asked]', box), buy = $('[data-deal-buy]', box), pc = $('.pc', box);
+        const judge = () => {
+            const t = tiers.find(b => b.getAttribute('aria-pressed') === 'true').dataset;
+            const a = Number(range.value), usual = Number(t.price), gap = Math.round(Math.abs(usual - a)), f = a / usual;
+            const [mood, title] = f <= .7 ? ['good', 'Take it'] : f <= .92 ? ['good', 'Good deal'] : f <= 1.1 ? ['', 'Fair price'] : f <= 1.35 ? ['', 'A bit dear'] : ['bad', 'Leave it'];
+            say.className = `deal-verdict ${mood}`;
+            $('b', say).textContent = title;
+            $('p', say).textContent = `${gap < 1 ? 'Exactly what it goes for' : `${euro(gap)} ${a < usual ? 'under' : 'over'} the usual ${euro(usual)}`}. Most go for ${euro(Number(t.low))} to ${euro(Number(t.high))}${t.trust === 'Thin' ? `, but that's from only ${t.count} listings: be careful` : ''}.`;
+            roll(asked, euro(a));
+            buy.href = `${box.dataset.link}&paid=${a}`;
+        };
+        const reach = b => { range.max = Math.max(10, Math.ceil(Number(b.dataset.high) * 1.8 / 10) * 10); };
+        reach(tiers.find(b => b.getAttribute('aria-pressed') === 'true'));
+        tiers.forEach(b => b.addEventListener('click', () => {
+            reach(b);
+            tiers.forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+            if (b.dataset.dealTier === 'Loose') delete pc.dataset.box; else pc.dataset.box = 'true';
+            if (b.dataset.dealTier === 'Sealed') pc.dataset.sealed = 'true'; else delete pc.dataset.sealed;
+            $('[data-stage]', box).dispatchEvent(new Event('piece'));
+            judge();
+        }));
+        range.addEventListener('input', judge);
+        judge();
+    }
+    if (dealSlot) document.addEventListener('click', e => {
+        const a = e.target.closest('[data-add-results] a.chip, a[data-pick]');
+        if (!a || e.metaKey || e.ctrlKey) return;
+        e.preventDefault();
+        deal(a.getAttribute('href'));
+    });
 
     /* ---------- Forms that ask first ---------- */
     document.addEventListener('submit', e => {
@@ -117,108 +627,6 @@
     });
     $$('dialog[data-open-at-start="true"]').forEach(d => d.showModal());
 
-    /* ---------- Charts: a path over time (the same drawing as Helpers/Charts.cs) ---------- */
-    function paths(points, width, height) {
-        if (!points.length) return { line: '', area: '' };
-        const series = points.length === 1 ? [{ t: points[0].t - 864e5, v: points[0].v }, points[0]] : points;
-        const first = series[0].t;
-        const span = Math.max(864e5, series[series.length - 1].t - first);
-        let min = Math.min(...series.map(p => p.v));
-        let max = Math.max(...series.map(p => p.v));
-        if (max === min) { min -= Math.max(1, Math.abs(min) * .1); max += Math.max(1, Math.abs(max) * .1); }
-        const pad = (max - min) * .12;
-        min -= pad; max += pad;
-        const line = series.map((p, i) => `${i ? ' L' : 'M'}${((p.t - first) / span * width).toFixed(1)} ${(height - (p.v - min) / (max - min) * height).toFixed(1)}`).join('');
-        return { line, area: `${line} L${width} ${height} L0 ${height} Z` };
-    }
-    const day = text => new Date(text + 'T00:00:00Z').getTime();
-    const shortDate = t => new Date(t).toLocaleDateString('en-IE', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-
-    /* ---------- Home: the value chart's ranges ---------- */
-    const chart = $('[data-chart]');
-    if (chart) {
-        const all = JSON.parse($('[data-points]', chart)?.textContent || '[]').map(p => ({ t: day(p.d), v: p.v }));
-        const words = { 31: 'in the last month', 92: 'in the last 3 months', 366: 'in the last year', 1827: 'in the last 5 years', 0: 'since you started' };
-        $$('[data-range]', chart).forEach(button => button.addEventListener('click', () => {
-            $$('[data-range]', chart).forEach(b => b.setAttribute('aria-selected', b === button ? 'true' : 'false'));
-            const days = parseInt(button.dataset.range, 10);
-            const today = all.length ? all[all.length - 1].t : Date.now();
-            let points = all;
-            if (days > 0 && all.length) {
-                const from = today - days * 864e5;
-                points = all.filter(p => p.t >= from);
-                const before = all.filter(p => p.t < from).pop();
-                if (before) points = [{ t: from, v: before.v }, ...points];
-            }
-            const drawn = paths(points, 800, 180);
-            $('[data-line]', chart).setAttribute('d', drawn.line);
-            $('[data-area]', chart).setAttribute('d', drawn.area);
-            const axis = $('[data-axis]', chart);
-            if (axis && points.length) axis.innerHTML = `<span>${esc(shortDate(points[0].t))}</span><span>Today</span>`;
-            const change = points.length > 1 ? points[points.length - 1].v - points[0].v : 0;
-            const pct = points.length > 1 && points[0].v > 0 ? Math.abs(change / points[0].v * 100) : 0;
-            const pill = $('[data-change]', chart);
-            pill.className = 'pill ' + (change > 0 ? 'up' : change < 0 ? 'down' : 'flat');
-            pill.textContent = `${change >= 0 ? '▲' : '▼'} ${euro(Math.abs(change))} · ${pct.toLocaleString('en-IE', { maximumFractionDigits: 1 })}%`;
-            $('[data-range-words]', chart).textContent = words[days] || '';
-        }));
-    }
-
-    /* ---------- An item: the price guide's conditions ---------- */
-    const guide = $('[data-guide]');
-    if (guide) {
-        const history = JSON.parse($('[data-history]', guide)?.textContent || '[]');
-        const key = { Loose: 'l', Complete: 'c', Sealed: 's' };
-        $$('[data-tier-pick]', guide).forEach(button => button.addEventListener('click', () => {
-            $$('[data-tier-pick]', guide).forEach(b => b.setAttribute('aria-selected', b === button ? 'true' : 'false'));
-            const line = $('[data-line]', guide);
-            if (!line) return;
-            const k = key[button.dataset.tierPick];
-            const points = history.filter(d => d[k] !== null && d[k] !== undefined).map(d => ({ t: day(d.d), v: d[k] }));
-            line.setAttribute('d', paths(points, 800, 150).line);
-        }));
-    }
-
-    /* ---------- An item: what the copy has (the value follows) ---------- */
-    const parts = $('[data-parts]');
-    const itemId = $('[data-item]')?.dataset.item;
-    if (parts && itemId) {
-        const labels = { Loose: 'Loose', Boxed: 'Boxed, no manual', Complete: 'Complete in box', Sealed: 'New, sealed', PartsOnly: 'Box or manual only', Unknown: 'Nothing ticked yet' };
-        const sources = { Manual: 'Your own value', Guide: 'From eBay listings', None: 'No price yet' };
-        let busy = false;
-        parts.addEventListener('click', async e => {
-            const button = e.target.closest('[data-part]');
-            if (!button || busy) return;
-            const state = Object.fromEntries($$('[data-part]', parts).map(b => [b.dataset.part, b.getAttribute('aria-pressed') === 'true']));
-            state[button.dataset.part] = !state[button.dataset.part];
-            if (button.dataset.part === 'isSealed' && state.isSealed) { state.hasItem = state.hasBox = state.hasManual = true; }
-            if (button.dataset.part !== 'isSealed' && !state[button.dataset.part]) state.isSealed = false;
-            const before = new Map($$('[data-part]', parts).map(b => [b, b.getAttribute('aria-pressed')]));
-            $$('[data-part]', parts).forEach(b => b.setAttribute('aria-pressed', state[b.dataset.part] ? 'true' : 'false'));
-            busy = true;
-            const item = await post(`/items/${itemId}/parts`, state);
-            busy = false;
-            if (!item) { before.forEach((value, b) => b.setAttribute('aria-pressed', value)); return; }
-            const completeness = labels[item.completeness] || '';
-            $('[data-completeness]').textContent = completeness;
-            $('[data-value]').textContent = euro(item.value);
-            const note = $('[data-value-note]');
-            if (note) note.textContent = `${completeness} · ${sources[item.valueSource] || ''}`;
-            const gain = $('[data-gain]');
-            if (gain && item.value !== null && item.paidPrice !== null) {
-                const g = item.value - item.paidPrice;
-                gain.textContent = (g >= 0 ? '+' : '') + euro(g);
-                const card = $('[data-gain-card]');
-                card.classList.toggle('gain', g >= 0);
-                card.classList.toggle('loss', g < 0);
-                const pct = $('[data-gain-pct]');
-                if (pct && item.paidPrice > 0) pct.textContent = `${g >= 0 ? '+' : '−'}${Math.abs(Math.round(g / item.paidPrice * 100))}% on what you paid`;
-            }
-            const tierFor = { Loose: 'Loose', Boxed: 'Complete', Complete: 'Complete', Sealed: 'Sealed' }[item.completeness];
-            if (tierFor) $(`[data-tier-pick="${tierFor}"]`)?.click();
-        });
-    }
-
     /* ---------- An item: check eBay now, or with other words ---------- */
     async function checkPrice(button, body) {
         button.classList.add('busy');
@@ -235,8 +643,6 @@
         checkPrice($('button[type=submit]', e.target), { setQuery: true, query: e.target.elements.query.value });
     });
     $('[data-price-reset]')?.addEventListener('click', e => checkPrice(e.currentTarget, { setQuery: true, query: '' }));
-    // The page said "checking eBay…": look again in a few seconds.
-    if ($('[data-checking]')) setTimeout(() => location.reload(), 9000);
 
     /* ---------- The item form: shelf or wishlist, the platform's word for the game, sealed means everything ---------- */
     $$('[data-item-form]').forEach(form => {
@@ -263,7 +669,7 @@
     });
 
     /* ---------- The collection's filters apply as soon as they change ---------- */
-    $$('form[data-autosubmit]').forEach(form => form.addEventListener('change', () => form.requestSubmit()));
+    $$('form[data-autosubmit]').forEach(form => form.addEventListener('change', e => { if (!e.target.matches('[data-live-filter]')) form.requestSubmit(); }));
 
     /* ---------- Add: the live search ---------- */
     const add = $('[data-add]');
@@ -359,7 +765,6 @@
         accents.addEventListener('click', async e => {
             const button = e.target.closest('[data-accent-pick]');
             if (!button) return;
-            const root = document.documentElement;
             const before = root.dataset.accent;
             const key = button.dataset.accentPick;
             if (key === before) return;

@@ -1,5 +1,6 @@
 using Collectbl.Library.Enums;
 using Collectbl.Library.Platforms;
+using Collectbl.Library.Prices;
 
 namespace Collectbl.WebApi.Features.Prices.Services;
 
@@ -10,7 +11,33 @@ namespace Collectbl.WebApi.Features.Prices.Services;
 /// <param name="Currency">The currency (only euros count).</param>
 /// <param name="ConditionId">eBay's condition id (1000 new, 3000 used…), when given.</param>
 /// <param name="Url">The listing's page.</param>
-internal sealed record Listing(string Id, string Title, decimal Price, string Currency, int? ConditionId, string? Url);
+/// <param name="Site">The eBay site it was found on.</param>
+internal sealed record Listing(string Id, string Title, decimal Price, string Currency, int? ConditionId, string? Url, string Site = "");
+
+/// <summary>A listing and what the guide did with it.</summary>
+/// <param name="Listing">The listing.</param>
+/// <param name="Tier">The price it is about (null: none).</param>
+/// <param name="State">Counted, left out, or not sure.</param>
+/// <param name="Reason">Why it doesn't count, in plain words.</param>
+internal sealed record JudgedListing(Listing Listing, PriceTier? Tier, ListingState State, string? Reason);
+
+/// <summary>What is already known about a product's listings: what people said, when each was first seen, what went.</summary>
+/// <param name="Verdicts">What was said, by listing id.</param>
+/// <param name="TitleVerdicts">What was said, by normalized title (the same thing listed again).</param>
+/// <param name="FirstSeen">When each listing was first seen.</param>
+/// <param name="Sold">The listings that counted and went in the last 90 days: probably sold.</param>
+/// <param name="Now">Now.</param>
+internal sealed record ListingMemory(
+    IReadOnlyDictionary<string, ListingVerdict> Verdicts,
+    IReadOnlyDictionary<string, ListingVerdict> TitleVerdicts,
+    IReadOnlyDictionary<string, DateTime> FirstSeen,
+    IReadOnlyList<(PriceTier Tier, decimal Price)> Sold,
+    DateTime Now)
+{
+    /// <summary>Nothing known yet.</summary>
+    public static readonly ListingMemory Empty = new(
+        new Dictionary<string, ListingVerdict>(), new Dictionary<string, ListingVerdict>(), new Dictionary<string, DateTime>(), [], DateTime.MinValue);
+}
 
 /// <summary>What is being priced.</summary>
 /// <param name="Kind">Game, console, accessory or other.</param>
@@ -53,6 +80,9 @@ internal sealed class PriceEstimate
     /// <summary>Gets or sets the listings counted (after the outliers went).</summary>
     public List<UsedListing> Used { get; set; } = [];
 
+    /// <summary>Gets or sets every listing found, with what was done with it.</summary>
+    public List<JudgedListing> Judged { get; set; } = [];
+
     /// <summary>Gets a value indicating whether any price was found.</summary>
     public bool HasAny => Loose is not null || Complete is not null || Sealed is not null;
 }
@@ -71,18 +101,53 @@ internal static class PriceEstimator
     /// <summary>The most listings kept to show on the item page.</summary>
     public const int MaxShown = 30;
 
-    private static readonly string[] Never =
+    /// <summary>A listing that went weighs this much, against <see cref="AskingWeight"/> for one still for sale.</summary>
+    internal const int SoldWeight = 6;
+
+    /// <summary>The weight of a listing for sale.</summary>
+    internal const int AskingWeight = 2;
+
+    /// <summary>The weight of a listing nobody has bought in <see cref="StaleDays"/> days: its price is probably too high.</summary>
+    internal const int StaleWeight = 1;
+
+    /// <summary>After how many days a listing still for sale weighs less.</summary>
+    internal const int StaleDays = 60;
+
+    // Words that rule a listing out, and what to say about it.
+    private static readonly (string Reason, string[] Words)[] Never =
     [
-        "repro", "reproduction", "reproduccion", "replica", "custom", "fan made", "homebrew", "fake", "bootleg",
-        "lote", "lot", "job lot", "bundle", "konvolut", "paquete", "pack de", "sammlung", "coleccion de", "collection of",
-        "for parts", "para piezas", "repuesto", "ricambi", "defekt", "defect", "defectuoso", "averiado", "no funciona",
-        "not working", "broken", "roto", "kaputt", "hs", "faulty",
-        "solo caja", "caja vacia", "only box", "box only", "empty box", "leerverpackung", "nur ovp", "boite seule",
-        "boite vide", "solo scatola", "scatola vuota", "solo manual", "manual only", "only manual", "nur anleitung",
-        "notice seule", "solo manuale", "solo instrucciones", "instructions only", "solo funda", "case only",
-        "funda", "carcasa", "housing", "sticker", "pegatina", "aufkleber", "label only", "poster",
-        "strategy guide", "guia oficial", "spieleberater", "llavero", "keychain", "figura", "figure", "amiibo",
-        "codigo", "download code", "dlc", "pre order", "reserva", "precommande",
+        ("A copy, not an original",
+        [
+            "repro", "reproduction", "reproduccion", "replica", "custom", "fan made", "homebrew", "fake", "bootleg",
+        ]),
+        ("Several things sold together",
+        [
+            "lote", "lot", "job lot", "bundle", "konvolut", "paquete", "pack de", "sammlung", "coleccion de", "collection of",
+        ]),
+        ("Broken, or for parts",
+        [
+            "for parts", "para piezas", "repuesto", "ricambi", "defekt", "defect", "defectuoso", "averiado", "no funciona",
+            "not working", "broken", "roto", "kaputt", "hs", "faulty",
+        ]),
+        ("Only the box, the manual or a case",
+        [
+            "solo caja", "caja vacia", "only box", "box only", "empty box", "leerverpackung", "nur ovp", "boite seule",
+            "boite vide", "solo scatola", "scatola vuota", "solo manual", "manual only", "only manual", "nur anleitung",
+            "notice seule", "solo manuale", "solo instrucciones", "instructions only", "solo funda", "case only",
+            "funda", "carcasa", "housing",
+        ]),
+        ("Something about it, not the thing itself",
+        [
+            "sticker", "pegatina", "aufkleber", "label only", "poster",
+            "strategy guide", "guia oficial", "spieleberater", "llavero", "keychain", "figura", "figure", "amiibo",
+            "codigo", "download code", "dlc", "pre order", "reserva", "precommande",
+        ]),
+    ];
+
+    // What may follow a "+" in a title without making it more than one copy.
+    private static readonly string[] PlusParts =
+    [
+        "manual", "box", "caja", "booklet", "instrucciones", "anleitung", "notice", "case", "map", "mapa", "poster", "inserts", "ovp", "boite", "scatola", "libretto", "pal", "cib",
     ];
 
     private static readonly string[] SealedWords =
@@ -173,73 +238,158 @@ internal static class PriceEstimator
     /// <param name="product">What is being priced.</param>
     /// <param name="listings">The listings, from every site searched.</param>
     /// <param name="currency">The currency prices are kept in.</param>
+    /// <param name="memory">What is known about them already.</param>
     /// <returns>The estimate (no prices when too few listings matched).</returns>
-    public static PriceEstimate Estimate(PricedProduct product, IEnumerable<Listing> listings, string currency = "EUR")
+    public static PriceEstimate Estimate(PricedProduct product, IEnumerable<Listing> listings, string currency = "EUR", ListingMemory? memory = null)
     {
-        var unique = listings
-            .Where(l => string.Equals(l.Currency, currency, StringComparison.OrdinalIgnoreCase) && l.Price > 0)
-            .GroupBy(static l => l.Id)
-            .Select(static g => g.First())
-            .ToList();
-
-        var candidates = unique
-            .Select(l => (Listing: l, Text: ListingText.Normalize(l.Title)))
-            .Where(c => Fits(product, c.Text))
-            .ToList();
-
-        // Of the listings that fit, keep the ones that name the product best: "zelda ocarina time" beats "zelda majoras
-        // mask" for Ocarina of Time on the N64, while "pokemon yellow" and "pokemon yellow special pikachu edition" are
-        // both Pokémon Yellow.
-        var keywords = Keywords(product);
-
-        if (keywords.Count > 0 && candidates.Count > 0)
-        {
-            var scored = candidates.Select(c => (c.Listing, c.Text, Score: Score(keywords, c.Text))).ToList();
-            var best = scored.Max(static s => s.Score);
-            var floor = Math.Max(0.5, best - 0.34);
-            candidates = [.. scored.Where(s => s.Score >= floor - 1e-9).Select(static s => (s.Listing, s.Text))];
-        }
-
-        var media = Platforms.Get(product.PlatformKey).Media;
-        var sorted = candidates
-            .Select(c => (c.Listing, Tier: TierOf(product.Kind, media, c.Text, c.Listing.ConditionId)))
-            .Where(static c => c.Tier is not null)
-            .Select(static c => (c.Listing, Tier: c.Tier!.Value))
-            .ToList();
-
-        var estimate = new PriceEstimate();
+        var known = memory ?? ListingMemory.Empty;
+        var judged = Judge(product, listings, currency, known);
+        var estimate = new PriceEstimate { Judged = judged };
         var used = new List<UsedListing>();
         foreach (var tier in new[] { PriceTier.Loose, PriceTier.Complete, PriceTier.Sealed })
         {
-            var kept = WithoutOutliers([.. sorted.Where(s => s.Tier == tier).Select(static s => s.Listing)]);
-            if (kept.Count < MinListings)
+            var counted = judged.Where(j => j.State == ListingState.Counted && j.Tier == tier).Select(static j => j.Listing).ToList();
+            var sold = known.Sold.Where(s => s.Tier == tier).Select(static s => s.Price).ToList();
+            if (counted.Count + sold.Count < MinListings)
             {
                 continue;
             }
 
-            var median = Median([.. kept.Select(static l => l.Price)]);
+            var median = PriceMath.Median(counted.Select(l => (l.Price, Weight(l, known))).Concat(sold.Select(static price => (price, SoldWeight))));
+            var count = counted.Count + sold.Count;
             switch (tier)
             {
                 case PriceTier.Loose:
-                    estimate.Loose = median;
-                    estimate.LooseCount = kept.Count;
+                    (estimate.Loose, estimate.LooseCount) = (median, count);
                     break;
                 case PriceTier.Complete:
-                    estimate.Complete = median;
-                    estimate.CompleteCount = kept.Count;
+                    (estimate.Complete, estimate.CompleteCount) = (median, count);
                     break;
                 default:
-                    estimate.Sealed = median;
-                    estimate.SealedCount = kept.Count;
+                    (estimate.Sealed, estimate.SealedCount) = (median, count);
                     break;
             }
 
-            used.AddRange(kept.Select(l => new UsedListing(l.Title.Trim(), l.Price, tier, l.Url)));
+            used.AddRange(counted.Select(l => new UsedListing(l.Title.Trim(), l.Price, tier, l.Url)));
         }
 
         estimate.Used = [.. used.OrderBy(static u => u.Tier).ThenBy(static u => u.Price).Take(MaxShown)];
         return estimate;
     }
+
+    /// <summary>
+    /// Goes through the listings one by one: which count, for which price, and why the others don't. What a person
+    /// said about a listing (or about the same title listed again) always wins.
+    /// </summary>
+    /// <param name="product">What is being priced.</param>
+    /// <param name="listings">The listings.</param>
+    /// <param name="currency">The currency prices are kept in.</param>
+    /// <param name="known">What is known about them already.</param>
+    /// <returns>Every listing in that currency, judged.</returns>
+    internal static List<JudgedListing> Judge(PricedProduct product, IEnumerable<Listing> listings, string currency, ListingMemory known)
+    {
+        var media = Platforms.Get(product.PlatformKey).Media;
+        var judged = new List<JudgedListing>();
+        var candidates = new List<(Listing Listing, string Text)>();
+        foreach (var listing in listings
+            .Where(l => string.Equals(l.Currency, currency, StringComparison.OrdinalIgnoreCase) && l.Price > 0)
+            .GroupBy(static l => l.Id)
+            .Select(static g => g.First()))
+        {
+            var text = ListingText.Normalize(listing.Title);
+            var verdict = known.Verdicts.GetValueOrDefault(listing.Id, known.TitleVerdicts.GetValueOrDefault(text));
+            if (verdict == ListingVerdict.NotMine)
+            {
+                judged.Add(new JudgedListing(listing, TierOf(product.Kind, media, text, listing.ConditionId), ListingState.LeftOut, "You said it isn't yours"));
+            }
+            else if (verdict == ListingVerdict.Mine)
+            {
+                var tier = TierOf(product.Kind, media, text, listing.ConditionId) ?? (media == "cartridge" ? PriceTier.Loose : PriceTier.Complete);
+                judged.Add(new JudgedListing(listing, tier, ListingState.Counted, null));
+            }
+            else if (WhyNot(product, text) is { } reason)
+            {
+                judged.Add(new JudgedListing(listing, null, ListingState.LeftOut, reason));
+            }
+            else
+            {
+                candidates.Add((listing, text));
+            }
+        }
+
+        // Of the listings that fit, keep the ones that name the product best: "zelda ocarina time" beats "zelda majoras
+        // mask" for Ocarina of Time on the N64, while "pokemon yellow" and "pokemon yellow special pikachu edition" are
+        // both Pokémon Yellow.
+        var keywords = Keywords(product);
+        var floor = 0d;
+        if (keywords.Count > 0 && candidates.Count > 0)
+        {
+            floor = Math.Max(0.5, candidates.Max(c => Score(keywords, c.Text)) - 0.34) - 1e-9;
+        }
+
+        var sorted = new List<(Listing Listing, PriceTier Tier)>();
+        foreach (var (listing, text) in candidates)
+        {
+            var tier = TierOf(product.Kind, media, text, listing.ConditionId);
+            if (keywords.Count > 0 && Score(keywords, text) < floor)
+            {
+                judged.Add(new JudgedListing(listing, null, ListingState.LeftOut, "Another game"));
+            }
+            else if (tier is not { } copy)
+            {
+                judged.Add(new JudgedListing(listing, null, ListingState.LeftOut, "Box or manual missing: neither loose nor complete"));
+            }
+            else if (product.Kind != ItemKind.Accessory && ComesWithMore(listing.Title))
+            {
+                judged.Add(new JudgedListing(listing, copy, ListingState.Unsure, "It may come with something else"));
+            }
+            else
+            {
+                sorted.Add((listing, copy));
+            }
+        }
+
+        // The odd prices: a little out and Check asks, far out and it goes.
+        foreach (var group in sorted.GroupBy(static s => s.Tier))
+        {
+            var all = group.Select(static s => s.Listing).ToList();
+            var kept = WithoutOutliers(all).Select(static l => l.Id).ToHashSet(StringComparer.Ordinal);
+            var middle = PriceMath.Median(all.Select(static l => l.Price));
+            foreach (var listing in all)
+            {
+                if (kept.Contains(listing.Id))
+                {
+                    judged.Add(new JudgedListing(listing, group.Key, ListingState.Counted, null));
+                    continue;
+                }
+
+                var far = listing.Price > middle * 4m || listing.Price < middle / 4m;
+                judged.Add(new JudgedListing(
+                    listing,
+                    group.Key,
+                    far ? ListingState.LeftOut : ListingState.Unsure,
+                    listing.Price > middle ? "Much dearer than the others" : "Much cheaper than the others"));
+            }
+        }
+
+        return judged;
+    }
+
+    /// <summary>
+    /// Whether a title sells the thing with something else after a "+" ("PS5 + 2 juegos"); the box or the manual don't count.
+    /// </summary>
+    /// <param name="title">The title, as written.</param>
+    /// <returns>True when it may.</returns>
+    internal static bool ComesWithMore(string title)
+    {
+        var parts = title.Split('+');
+        return parts.Length > 1 && parts.Skip(1)
+            .Select(static part => ListingText.Normalize(part).Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault())
+            .Any(static word => word is not null && (word.Length > 1 || char.IsAsciiDigit(word[0])) && !PlusParts.Contains(word));
+    }
+
+    private static int Weight(Listing listing, ListingMemory known) =>
+        known.FirstSeen.TryGetValue(listing.Id, out var first) && known.Now - first > TimeSpan.FromDays(StaleDays) ? StaleWeight : AskingWeight;
 
     /// <summary>
     /// Whether a title can be the product at all: none of the words that rule a listing out, the right platform (or
@@ -249,27 +399,43 @@ internal static class PriceEstimator
     /// <param name="product">The product.</param>
     /// <param name="text">The normalized title.</param>
     /// <returns>True when it can be.</returns>
-    internal static bool Fits(PricedProduct product, string text)
+    internal static bool Fits(PricedProduct product, string text) => WhyNot(product, text) is null;
+
+    /// <summary>
+    /// Why a title can't be the product, in plain words.
+    /// </summary>
+    /// <param name="product">The product.</param>
+    /// <param name="text">The normalized title.</param>
+    /// <returns>The reason, or null when it can be.</returns>
+    internal static string? WhyNot(PricedProduct product, string text)
     {
-        if (text.Length == 0 || ListingText.HasAny(text, Never))
+        if (text.Length == 0)
         {
-            return false;
+            return "No title";
+        }
+
+        foreach (var (reason, words) in Never)
+        {
+            if (ListingText.HasAny(text, words))
+            {
+                return reason;
+            }
         }
 
         var named = ListingText.PlatformsIn(text);
         if (named.Count > 0 && !named.Contains(product.PlatformKey) && product.PlatformKey != Platforms.OtherKey)
         {
-            return false;
+            return "For another console";
         }
 
         if (named.Count > 1 && product.Kind == ItemKind.Game)
         {
-            return false;   // "for PS4 and PS5", "GB GBC GBA lot": not one copy of one game
+            return "For more than one console";   // "for PS4 and PS5", "GB GBC GBA lot": not one copy of one game
         }
 
         if (!RegionFits(product.Region, text))
         {
-            return false;
+            return "From another region";
         }
 
         // What the item itself is called: its name, its variant and any words searched for it.
@@ -280,40 +446,40 @@ internal static class PriceEstimator
             case ItemKind.Game:
                 if (ListingText.HasAny(text, ConsoleWords))
                 {
-                    return false;   // a console with the game
+                    return "Comes with a console";   // a console with the game
                 }
 
                 if (HasSequelTheNameHasNot(product, text))
                 {
-                    return false;
+                    return "Another game of the series";
                 }
 
                 if (EditionWords.Any(w => ListingText.HasAny(text, [w]) && !ListingText.HasAny(own, [w])))
                 {
-                    return false;   // a collector's or limited edition is another product
+                    return "A collector's or special edition";   // a collector's or limited edition is another product
                 }
 
                 break;
             case ItemKind.Console:
                 if (ListingText.HasAny(text, BundleWords) || ListingText.HasAny(text, ConsolePackWords))
                 {
-                    return false;
+                    return "Comes with games or extras";
                 }
 
                 if (ModelWords.Any(w => w != "slim" && ListingText.HasAny(text, [w]) && !ListingText.HasAny(own, [w])))
                 {
-                    return false;   // a PS5 Pro or a Digital Edition for a plain PS5; an OLED for a Lite
+                    return "Another model";   // a PS5 Pro or a Digital Edition for a plain PS5; an OLED for a Lite
                 }
 
                 if (ListingText.HasAny(text, AccessoryWords) && !ListingText.HasAny(text, ConsoleWords))
                 {
-                    return false;   // a controller or a charger for the console, not the console
+                    return "An accessory, not the console";   // a controller or a charger for the console, not the console
                 }
 
                 break;
         }
 
-        return true;
+        return null;
     }
 
     /// <summary>
@@ -377,13 +543,7 @@ internal static class PriceEstimator
     /// </summary>
     /// <param name="prices">The prices (at least one).</param>
     /// <returns>The median.</returns>
-    internal static decimal Median(IReadOnlyList<decimal> prices)
-    {
-        var ordered = prices.OrderBy(static p => p).ToList();
-        var middle = ordered.Count / 2;
-        var median = ordered.Count % 2 == 1 ? ordered[middle] : (ordered[middle - 1] + ordered[middle]) / 2m;
-        return Math.Round(median, 2, MidpointRounding.AwayFromZero);
-    }
+    internal static decimal Median(IReadOnlyList<decimal> prices) => PriceMath.Median(prices);
 
     /// <summary>
     /// The listings without the outliers: from four listings on, the ones beyond 1.5 × the spread between the first and
@@ -408,18 +568,10 @@ internal static class PriceEstimator
         }
 
         var sorted = kept.Select(static l => l.Price).OrderBy(static p => p).ToList();
-        var q1 = Quantile(sorted, 0.25m);
-        var q3 = Quantile(sorted, 0.75m);
+        var q1 = PriceMath.Quantile(sorted, 0.25m);
+        var q3 = PriceMath.Quantile(sorted, 0.75m);
         var spread = q3 - q1;
         return [.. kept.Where(l => l.Price >= q1 - (1.5m * spread) && l.Price <= q3 + (1.5m * spread))];
-    }
-
-    private static decimal Quantile(List<decimal> sorted, decimal q)
-    {
-        var position = (sorted.Count - 1) * q;
-        var lower = (int)Math.Floor(position);
-        var upper = (int)Math.Ceiling(position);
-        return sorted[lower] + ((sorted[upper] - sorted[lower]) * (position - lower));
     }
 
     /// <summary>

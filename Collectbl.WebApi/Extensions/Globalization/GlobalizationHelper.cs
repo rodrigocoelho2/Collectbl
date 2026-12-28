@@ -63,6 +63,11 @@ internal sealed class GlobalizationHelper : IGlobalizationHelper
         [nameof(TranslationKeys.PricesOff)] = "The price guide is off: add an eBay keyset (EBAY_CLIENT_ID and EBAY_CLIENT_SECRET in .env).",
         [nameof(TranslationKeys.PricesUnreachable)] = "Can't reach eBay right now ({0}). The prices from before stay.",
         [nameof(TranslationKeys.BarcodeInvalid)] = "must be the 8 to 14 digits under the barcode.",
+        [nameof(TranslationKeys.ListingNotFound)] = "That listing is gone. Check the price again to see the ones for sale now.",
+        [nameof(TranslationKeys.AiOff)] = "Reading photos is off: add a Gemini key (COLLECTBL_AI_API_KEY in .env).",
+        [nameof(TranslationKeys.AiBusy)] = "Gemini is overloaded right now. Your photo is fine: try again in a minute.",
+        [nameof(TranslationKeys.AiUnreachable)] = "Gemini couldn't read the photo ({0}).",
+        [nameof(TranslationKeys.PhotoInvalid)] = "must be a JPEG, PNG or WebP photo under 8 MB.",
 
         ["UserName"] = "User name",
         ["Password"] = "Password",
@@ -88,6 +93,7 @@ internal sealed class GlobalizationHelper : IGlobalizationHelper
         ["TargetPrice"] = "Alert price",
         ["SearchQuery"] = "Search words",
         ["Code"] = "Barcode",
+        ["Image"] = "Photo",
         ["ItemId"] = "Item",
     };
 

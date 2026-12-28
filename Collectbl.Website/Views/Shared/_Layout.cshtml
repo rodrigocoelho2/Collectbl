@@ -3,9 +3,11 @@
     var antiforgeryToken = Antiforgery.GetAndStoreTokens(Context).RequestToken;
     var title = ViewData["Title"] as string;
     var accent = Collectbl.Website.Security.CollectblAuthentication.Accent(Context.User);
+    // The page takes the colour of the piece on it (its platform's, then its cover's, read by vt.js); without one, the account's.
+    var colour = ViewData["Colour"] as string;
 }
 <!doctype html>
-<html lang="en" data-accent="@accent">
+<html lang="en" data-accent="@accent" style="@(colour is null ? null : $"--c:{colour}")" data-page-cover="@(ViewData["ColourCover"] as string)">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -13,7 +15,7 @@
     <meta name="color-scheme" content="dark" />
     <title>@(string.IsNullOrEmpty(title) || title == "Collectbl" ? "Collectbl" : $"{title} · Collectbl")</title>
     <meta name="description" content="Collectbl keeps your physical games and retro consoles on one shelf, with what each one is worth and how the collection's value moves. Self-hosted, on your phone and your computer." />
-    <meta name="theme-color" content="#0E0F13" />
+    <meta name="theme-color" content="#14141E" />
     <meta name="application-name" content="Collectbl" />
     <meta name="apple-mobile-web-app-title" content="Collectbl" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -24,8 +26,8 @@
     <link rel="apple-touch-icon" href="~/img/apple-touch-icon.png" />
     <link rel="manifest" href="~/manifest.webmanifest" />
     <link rel="preconnect" href="https://images.igdb.com" crossorigin />
-    <link rel="preload" href="~/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="~/fonts/bricolage-grotesque-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="~/fonts/funnel-sans-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="~/fonts/funnel-display-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="~/css/app.css" asp-append-version="true" />
     <script src="~/js/vt.js" asp-append-version="true"></script>
     <noscript><style>.cover-img { opacity: 1 !important; filter: none !important; }</style></noscript>

@@ -16,6 +16,12 @@ public enum AppSection
     /// <summary>The wishlist.</summary>
     Wishlist,
 
+    /// <summary>The sets worth finishing.</summary>
+    Sets,
+
+    /// <summary>Check: the listings and values worth a look.</summary>
+    Check,
+
     /// <summary>Adding something.</summary>
     Add,
 
@@ -32,7 +38,7 @@ public class AppPageModel
     public const string ProductName = "Collectbl";
 
     /// <summary>The version shown in the app.</summary>
-    public const string CurrentVersion = "v1.0";
+    public const string CurrentVersion = "v2.0";
 
     /// <summary>Gets or sets the signed-in user name.</summary>
     public string UserName { get; set; } = string.Empty;
@@ -62,6 +68,9 @@ public sealed class HomePageModel : AppPageModel
 {
     /// <summary>Gets or sets the data.</summary>
     public HomeDTO Home { get; set; } = new();
+
+    /// <summary>Gets or sets what's on the shelf, the most valuable first: the pieces to swipe through and the spines.</summary>
+    public List<ItemDTO> Pieces { get; set; } = [];
 }
 
 /// <summary>The shelf or the wishlist.</summary>
@@ -85,8 +94,12 @@ public sealed class CollectionPageModel : AppPageModel
     /// <summary>Gets or sets the text filtered by.</summary>
     public string? Query { get; set; }
 
-    /// <summary>Gets or sets the view (grid, list).</summary>
-    public string View { get; set; } = "grid";
+    /// <summary>Gets or sets the view (shelf: the spines; grid: the covers; list).</summary>
+    public string View { get; set; } = "shelf";
+
+    /// <summary>Gets the platforms shown, in the list's order, with their items (a shelf each).</summary>
+    public List<(Platform Platform, List<ItemDTO> Items)> Boards =>
+        [.. Shown.GroupBy(static i => i.PlatformKey).Select(static g => (Platforms.Get(g.Key), g.ToList())).OrderBy(static b => IndexOf(b.Item1.Key))];
 
     /// <summary>Gets the items of the tab (owned or wishlisted), before the filters.</summary>
     public List<ItemDTO> InTab => [.. Collection.Items.Where(i => i.Status == (IsWishlist ? ItemStatus.Wishlist : ItemStatus.Owned))];
@@ -163,7 +176,7 @@ public sealed class CollectionPageModel : AppPageModel
             parts.Add("sort=" + Uri.EscapeDataString(s));
         }
 
-        if (v != "grid")
+        if (v != (IsWishlist ? "grid" : "shelf"))
         {
             parts.Add("view=" + Uri.EscapeDataString(v));
         }
@@ -221,6 +234,19 @@ public sealed class AddPageModel : AppPageModel
 
     /// <summary>Gets or sets a value indicating whether it goes to the wishlist.</summary>
     public bool Wishlist { get; set; }
+
+    /// <summary>Gets or sets how: search, photo or shop.</summary>
+    public string Mode { get; set; } = "search";
+
+    /// <summary>Gets or sets a value indicating whether photos can be read (a Gemini key is set).</summary>
+    public bool AiEnabled { get; set; }
+}
+
+/// <summary>The sets worth finishing.</summary>
+public sealed class SetsPageModel : AppPageModel
+{
+    /// <summary>Gets or sets the data.</summary>
+    public SetsDTO Data { get; set; } = new();
 }
 
 /// <summary>Settings.</summary>
@@ -281,6 +307,9 @@ public sealed class ImportRow
 
     /// <summary>Gets or sets why the catalog has nothing for it, when it didn't answer.</summary>
     public string? Problem { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether it's already on the shelf (then it isn't ticked).</summary>
+    public bool Have { get; set; }
 }
 
 /// <summary>Add → Find covers: the games without a cover, each with the catalog's games to pick from.</summary>
@@ -325,6 +354,9 @@ public sealed record CatalogPickerView(string Field, string Platform, List<Catal
 /// <summary>Check the values: every item with its flags.</summary>
 public sealed class ValueCheckPageModel : AppPageModel
 {
+    /// <summary>Gets or sets the listings the guide isn't sure of.</summary>
+    public QuestionsDTO Questions { get; set; } = new();
+
     /// <summary>Gets or sets a value indicating whether the price guide is on.</summary>
     public bool PricesEnabled { get; set; }
 

@@ -66,7 +66,7 @@ internal sealed class EbayClient(
                    + "&filter=" + Uri.EscapeDataString("buyingOptions:{FIXED_PRICE}")
                    + (string.IsNullOrWhiteSpace(categoryId) ? string.Empty : $"&category_ids={Uri.EscapeDataString(categoryId)}");
         var page = await GetAsync<EbaySearchPage>(marketplace, path, cancellationToken);
-        return [.. (page?.ItemSummaries ?? []).Select(Map).OfType<Listing>()];
+        return [.. (page?.ItemSummaries ?? []).Select(Map).OfType<Listing>().Select(l => l with { Site = marketplace })];
     }
 
     /// <summary>
@@ -79,7 +79,38 @@ internal sealed class EbayClient(
     public async Task<List<Listing>> GtinAsync(string marketplace, string gtin, CancellationToken cancellationToken = default)
     {
         var page = await GetAsync<EbaySearchPage>(marketplace, $"buy/browse/v1/item_summary/search?gtin={Uri.EscapeDataString(gtin)}&limit=50", cancellationToken);
-        return [.. (page?.ItemSummaries ?? []).Select(Map).OfType<Listing>()];
+        return [.. (page?.ItemSummaries ?? []).Select(Map).OfType<Listing>().Select(l => l with { Site = marketplace })];
+    }
+
+    /// <summary>
+    /// Whether a listing is still for sale. eBay answers 404 for one that ended, or says it's out of stock.
+    /// </summary>
+    /// <param name="marketplace">The site it was found on.</param>
+    /// <param name="itemId">eBay's item id.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>True or false; null when eBay didn't say.</returns>
+    public async Task<bool?> IsForSaleAsync(string marketplace, string itemId, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var item = await GetAsync<EbayItem>(marketplace, "buy/browse/v1/item/" + Uri.EscapeDataString(itemId), cancellationToken);
+            if (item is null)
+            {
+                return null;
+            }
+
+            var ended = item.ItemEndDate is { } end && end < timeProvider.GetUtcNow();
+            var stock = item.EstimatedAvailabilities?.FirstOrDefault()?.EstimatedAvailabilityStatus;
+            return !ended && stock != "OUT_OF_STOCK";
+        }
+        catch (PricesUnavailableException exception) when (exception.Status is HttpStatusCode.NotFound or HttpStatusCode.Gone)
+        {
+            return false;
+        }
+        catch (PricesUnavailableException)
+        {
+            return null;
+        }
     }
 
     /// <summary>
@@ -155,7 +186,7 @@ internal sealed class EbayClient(
                 if (!response.IsSuccessStatusCode)
                 {
                     var text = await response.Content.ReadAsStringAsync(cancellationToken);
-                    logger.LogWarning("eBay answered {Status} on {Site}: {Body}", (int)response.StatusCode, marketplace, text.Length > 300 ? text[..300] : text);
+                    logger.Log(response.StatusCode == HttpStatusCode.NotFound ? LogLevel.Debug : LogLevel.Warning, "eBay answered {Status} on {Site}: {Body}", (int)response.StatusCode, marketplace, text.Length > 300 ? text[..300] : text);
                     throw new PricesUnavailableException(
                         response.StatusCode == HttpStatusCode.TooManyRequests ? "eBay's daily limit is reached" : $"eBay answered {(int)response.StatusCode}",
                         null,
@@ -291,6 +322,23 @@ internal sealed class EbayItemSummary
 
     [JsonPropertyName("image")]
     public EbayImage? Image { get; set; }
+}
+
+/// <summary>One listing's page, as eBay sends it (only whether it's still for sale).</summary>
+internal sealed class EbayItem
+{
+    [JsonPropertyName("itemEndDate")]
+    public DateTimeOffset? ItemEndDate { get; set; }
+
+    [JsonPropertyName("estimatedAvailabilities")]
+    public List<EbayAvailability>? EstimatedAvailabilities { get; set; }
+}
+
+/// <summary>Whether a listing has any left.</summary>
+internal sealed class EbayAvailability
+{
+    [JsonPropertyName("estimatedAvailabilityStatus")]
+    public string? EstimatedAvailabilityStatus { get; set; }
 }
 
 /// <summary>An amount (eBay sends the value as text).</summary>

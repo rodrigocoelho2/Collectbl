@@ -26,6 +26,9 @@ public sealed class HealthDTO
 
     /// <summary>Gets or sets the eBay sites the price guide reads.</summary>
     public List<string> Sites { get; set; } = [];
+
+    /// <summary>Gets or sets a value indicating whether photos can be read (a Gemini key is set).</summary>
+    public bool AiEnabled { get; set; }
 }
 
 /// <summary>Health check for the Website and Docker.</summary>
@@ -47,7 +50,7 @@ internal sealed class HealthController(IUserRepository userRepository, IGameCata
         try
         {
             await userRepository.CountAsync();
-            return Ok(new HealthDTO { Ok = true, Source = catalog.Source, PricesEnabled = options.Value.HasEbay, Sites = [.. options.Value.Marketplaces] });
+            return Ok(new HealthDTO { Ok = true, Source = catalog.Source, PricesEnabled = options.Value.HasEbay, Sites = [.. options.Value.Marketplaces], AiEnabled = options.Value.HasAi });
         }
         catch (Exception exception) when (exception is Microsoft.Data.SqlClient.SqlException or InvalidOperationException)
         {
@@ -58,6 +61,7 @@ internal sealed class HealthController(IUserRepository userRepository, IGameCata
                 Problem = "The database doesn't answer: " + exception.Message,
                 PricesEnabled = options.Value.HasEbay,
                 Sites = [.. options.Value.Marketplaces],
+                AiEnabled = options.Value.HasAi,
             });
         }
     }

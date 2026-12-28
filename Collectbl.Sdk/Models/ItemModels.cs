@@ -133,20 +133,35 @@ public sealed class PriceDayDTO
     public decimal? Sealed { get; set; }
 }
 
-/// <summary>A listing the price guide counted.</summary>
+/// <summary>A listing the price guide looked at, and what it did with it.</summary>
 public sealed class ListingDTO
 {
+    /// <summary>Gets or sets eBay's item id.</summary>
+    public string Id { get; set; } = string.Empty;
+
     /// <summary>Gets or sets the title.</summary>
     public string Title { get; set; } = string.Empty;
 
     /// <summary>Gets or sets the asking price.</summary>
     public decimal Price { get; set; }
 
-    /// <summary>Gets or sets which price it counted for.</summary>
-    public PriceTier Tier { get; set; }
+    /// <summary>Gets or sets which price it is about (null: none, it isn't this product).</summary>
+    public PriceTier? Tier { get; set; }
 
     /// <summary>Gets or sets the listing's page on eBay.</summary>
     public string? Url { get; set; }
+
+    /// <summary>Gets or sets what the guide did with it.</summary>
+    public ListingState State { get; set; }
+
+    /// <summary>Gets or sets why it doesn't count, in plain words.</summary>
+    public string? Reason { get; set; }
+
+    /// <summary>Gets or sets what someone said about it.</summary>
+    public ListingVerdict Verdict { get; set; }
+
+    /// <summary>Gets or sets the day it was no longer for sale (null: it still is). A counted one that went was probably sold.</summary>
+    public DateOnly? GoneOn { get; set; }
 }
 
 /// <summary>Everything the item page shows.</summary>
@@ -158,7 +173,7 @@ public sealed class ItemDetailDTO
     /// <summary>Gets or sets the guide's price on every day it was checked (the last year), oldest first.</summary>
     public List<PriceDayDTO> History { get; set; } = [];
 
-    /// <summary>Gets or sets the listings the guide counted.</summary>
+    /// <summary>Gets or sets the listings the guide looked at, cheapest first (the ones that went in the last 90 days too).</summary>
     public List<ListingDTO> Listings { get; set; } = [];
 
     /// <summary>Gets or sets the words eBay is searched with.</summary>
@@ -400,4 +415,64 @@ public sealed class ItemCheckDTO
 
     /// <summary>Gets or sets a value indicating whether a check of this account was already running.</summary>
     public bool AlreadyRunning { get; set; }
+}
+
+/// <summary>Says whether a listing is the same thing as an item.</summary>
+public sealed class ItemListingRequest
+{
+    /// <summary>Gets or sets the account id.</summary>
+    public string? UserId { get; set; }
+
+    /// <summary>Gets or sets the item.</summary>
+    public long ItemId { get; set; }
+
+    /// <summary>Gets or sets eBay's item id of the listing.</summary>
+    public string? ListingId { get; set; }
+
+    /// <summary>Gets or sets what it is (None takes back what was said).</summary>
+    public ListingVerdict Verdict { get; set; }
+}
+
+/// <summary>A listing the guide isn't sure of, for Check.</summary>
+public sealed class QuestionDTO
+{
+    /// <summary>Gets or sets the item it is about.</summary>
+    public long ItemId { get; set; }
+
+    /// <summary>Gets or sets the item's name.</summary>
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the item's platform.</summary>
+    public string PlatformKey { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the item's edition or colour.</summary>
+    public string? Variant { get; set; }
+
+    /// <summary>Gets or sets the item's cover.</summary>
+    public string? CoverImageId { get; set; }
+
+    /// <summary>Gets or sets what the item is.</summary>
+    public ItemKind Kind { get; set; }
+
+    /// <summary>Gets or sets how complete the copy is.</summary>
+    public Completeness Completeness { get; set; }
+
+    /// <summary>Gets or sets the listing.</summary>
+    public ListingDTO Listing { get; set; } = new();
+
+    /// <summary>Gets or sets what the item is worth now.</summary>
+    public decimal? ValueNow { get; set; }
+
+    /// <summary>Gets or sets what it would be worth if the listing counted.</summary>
+    public decimal? ValueIf { get; set; }
+}
+
+/// <summary>What Check asks: the listings whose answer changes a value the most first.</summary>
+public sealed class QuestionsDTO
+{
+    /// <summary>Gets or sets the questions.</summary>
+    public List<QuestionDTO> Questions { get; set; } = [];
+
+    /// <summary>Gets or sets how many more there are.</summary>
+    public int More { get; set; }
 }

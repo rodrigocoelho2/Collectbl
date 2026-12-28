@@ -50,6 +50,18 @@ public sealed class CollectblOptions
     /// <summary>Gets or sets eBay's category of consoles (searches for consoles are kept to it).</summary>
     public string EbayConsoleCategory { get; set; } = "139971";
 
+    /// <summary>
+    /// Gets or sets a Gemini API key (https://aistudio.google.com/apikey), to recognise the games in a photo. Empty: no
+    /// photos. Never commit a real value.
+    /// </summary>
+    public string AiApiKey { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the Gemini models to use, comma separated: when one is overloaded the next is asked.</summary>
+    public string AiModels { get; set; } = "gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite";
+
+    /// <summary>Gets or sets the Gemini API address.</summary>
+    public string AiBaseUrl { get; set; } = "https://generativelanguage.googleapis.com/";
+
     /// <summary>Gets or sets after how many hours a product's price is checked again (the daily job and on opening it).</summary>
     public int PriceRefreshHours { get; set; } = 20;
 
@@ -67,6 +79,9 @@ public sealed class CollectblOptions
 
     /// <summary>Gets a value indicating whether the eBay keyset is set.</summary>
     public bool HasEbay => !string.IsNullOrWhiteSpace(EbayClientId) && !string.IsNullOrWhiteSpace(EbayClientSecret);
+
+    /// <summary>Gets a value indicating whether the Gemini key is set.</summary>
+    public bool HasAi => !string.IsNullOrWhiteSpace(AiApiKey);
 
     /// <summary>Gets the eBay sites, in order (EBAY_ES when none is set).</summary>
     public IReadOnlyList<string> Marketplaces

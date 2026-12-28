@@ -118,7 +118,34 @@ public sealed class CollectblClient(HttpClient httpClient)
     public Task ItemsDeleteAsync(string userId, long itemId) =>
         DeleteAsync($"items?userId={Uri.EscapeDataString(userId)}&itemId={itemId.ToString(CultureInfo.InvariantCulture)}");
 
+    /// <summary>Says whether a listing is the same thing as an item; the price is worked out again at once.</summary>
+    /// <param name="item">The listing and what it is.</param>
+    /// <returns>The item's page.</returns>
+    public Task<ItemDetailDTO> ItemsListingAsync(ItemListingRequest item) => PostAsync<ItemDetailDTO>("items/listing", item);
+
+    /// <summary>The listings the guide isn't sure of (Check).</summary>
+    /// <param name="userId">The account.</param>
+    /// <returns>The questions, the ones that change a value the most first.</returns>
+    public Task<QuestionsDTO> ItemsQuestionsAsync(string userId) => GetAsync<QuestionsDTO>($"items/questions?userId={Uri.EscapeDataString(userId)}");
+
+    // ----- Sets and deals -----
+
+    /// <summary>The sets an account has at least one game of.</summary>
+    /// <param name="userId">The account.</param>
+    /// <returns>The sets.</returns>
+    public Task<SetsDTO> SetsListAsync(string userId) => GetAsync<SetsDTO>($"sets?userId={Uri.EscapeDataString(userId)}");
+
+    /// <summary>What to know before paying for something in a shop.</summary>
+    /// <param name="item">The thing.</param>
+    /// <returns>What it goes for.</returns>
+    public Task<DealDTO> DealsCheckAsync(DealRequest item) => PostAsync<DealDTO>("deals", item);
+
     // ----- Catalog -----
+
+    /// <summary>Recognises the games in a photo.</summary>
+    /// <param name="item">The photo.</param>
+    /// <returns>The games.</returns>
+    public Task<ShelfDTO> CatalogShelfAsync(ShelfRequest item) => PostAsync<ShelfDTO>("catalog/shelf", item);
 
     /// <summary>Searches the game catalog.</summary>
     /// <param name="query">The text typed.</param>

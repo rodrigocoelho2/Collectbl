@@ -149,4 +149,41 @@ public static class Copies
             _ => "Cartridge",
         },
     };
+
+    /// <summary>How many listings the price of a copy comes from.</summary>
+    /// <param name="completeness">What the copy has.</param>
+    /// <param name="loose">Loose listings.</param>
+    /// <param name="complete">Complete listings.</param>
+    /// <param name="sealedCount">Sealed listings.</param>
+    /// <returns>The count.</returns>
+    public static int Listings(Completeness completeness, int loose, int complete, int sealedCount) => completeness switch
+    {
+        Completeness.Loose => loose,
+        Completeness.Complete => complete,
+        Completeness.Sealed => sealedCount,
+        Completeness.Boxed => loose + complete,
+        _ => 0,
+    };
+
+    /// <summary>How much a price from that many listings can be trusted.</summary>
+    /// <param name="listings">The count.</param>
+    /// <returns>The trust.</returns>
+    public static PriceTrust Trust(int listings) => listings switch
+    {
+        <= 0 => PriceTrust.None,
+        < 4 => PriceTrust.Thin,
+        < 8 => PriceTrust.Fair,
+        _ => PriceTrust.Solid,
+    };
+
+    /// <summary>The words for a trust.</summary>
+    /// <param name="trust">The trust.</param>
+    /// <returns>"Solid price".</returns>
+    public static string Label(PriceTrust trust) => trust switch
+    {
+        PriceTrust.Solid => "Solid price",
+        PriceTrust.Fair => "Fair price",
+        PriceTrust.Thin => "Thin price",
+        _ => "No price yet",
+    };
 }

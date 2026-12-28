@@ -2,7 +2,7 @@
     PriceSave
     Keeps what a check of the price guide found. With @Problem set (the check failed), only the time of the try and
     the problem are kept: the prices found before stay. Otherwise the prices replace the old ones and the day's row of
-    the price history is written (the day's last check wins).
+    the price history is written (the day's last check wins). @Checked = 0: worked out again from the listings kept, eBay wasn't asked.
 */
 CREATE PROCEDURE [dbo].[PriceSave]
     @ProductID     INT,
@@ -17,7 +17,8 @@ CREATE PROCEDURE [dbo].[PriceSave]
     @Query         NVARCHAR (200),
     @Listings      NVARCHAR (MAX),
     @Problem       NVARCHAR (300),
-    @Day           DATE
+    @Day           DATE,
+    @Checked       BIT = 1
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -46,7 +47,7 @@ BEGIN
                        [Complete] = @Complete, [CompleteCount] = @CompleteCount,
                        [Sealed] = @Sealed, [SealedCount] = @SealedCount,
                        [Currency] = @Currency, [Marketplace] = @Marketplace, [Query] = @Query, [Listings] = @Listings,
-                       [CheckedAt] = SYSUTCDATETIME(),
+                       [CheckedAt] = CASE WHEN @Checked = 1 THEN SYSUTCDATETIME() ELSE t.[CheckedAt] END,
                        [PricedAt] = CASE WHEN COALESCE(@Loose, @Complete, @Sealed) IS NULL THEN t.[PricedAt] ELSE SYSUTCDATETIME() END,
                        [Problem] = NULL
         WHEN NOT MATCHED THEN

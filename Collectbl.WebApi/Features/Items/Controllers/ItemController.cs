@@ -89,6 +89,22 @@ internal sealed class ItemController(ILogger<ItemController> logger, IItemServic
     [SwaggerOperation(Summary = "ItemsCheck", OperationId = "ItemsCheck")]
     public async Task<ActionResult<ItemCheckDTO>> ItemsCheckAsync(ItemCheckRequest item) => (await itemService.CheckAllAsync(item)).ToActionResult();
 
+    /// <summary>Says whether a listing is the same thing as an item; the price is worked out again at once.</summary>
+    /// <param name="item">The listing and what it is.</param>
+    /// <returns>The item's page.</returns>
+    [HttpPost("listing")]
+    [ProducesResponseType<ItemDetailDTO>((int)HttpStatusCode.OK)]
+    [SwaggerOperation(Summary = "ItemsListing", OperationId = "ItemsListing")]
+    public async Task<ActionResult<ItemDetailDTO>> ItemsListingAsync(ItemListingRequest item) => (await itemService.ListingAsync(item)).ToActionResult();
+
+    /// <summary>The listings the guide isn't sure of (Check).</summary>
+    /// <param name="userId">The account.</param>
+    /// <returns>The questions.</returns>
+    [HttpGet("questions")]
+    [ProducesResponseType<QuestionsDTO>((int)HttpStatusCode.OK)]
+    [SwaggerOperation(Summary = "ItemsQuestions", OperationId = "ItemsQuestions")]
+    public async Task<ActionResult<QuestionsDTO>> ItemsQuestionsAsync(string userId) => (await itemService.QuestionsAsync(userId)).ToActionResult();
+
     /// <summary>Takes an item away.</summary>
     /// <param name="userId">The account.</param>
     /// <param name="itemId">The item.</param>

@@ -137,6 +137,37 @@ public static class Fmt
         _ => "Other",
     };
 
+    /// <summary>The words on a spine: short enough to read sideways ("Emerald", not "Pokémon Emerald Version").</summary>
+    /// <param name="item">The item.</param>
+    /// <returns>The words.</returns>
+    public static string Spine(ItemDTO item)
+    {
+        if (item.Kind == ItemKind.Console)
+        {
+            var console = Platforms.Get(item.PlatformKey).Short;
+            return item.Variant is { Length: > 0 } variant && console.Length + variant.Length < 12 ? $"{console} {variant}" : console;
+        }
+
+        var name = item.Name;
+        foreach (var start in new[] { "Pokémon Legends: ", "Pokémon: ", "Pokémon ", "The Legend of Zelda: ", "Super Mario ", "The " })
+        {
+            if (name.StartsWith(start, StringComparison.OrdinalIgnoreCase) && name.Length > start.Length + 3)
+            {
+                name = name[start.Length..];
+                break;
+            }
+        }
+
+        name = name.Split(':')[0].Replace(" Version", string.Empty, StringComparison.OrdinalIgnoreCase).Trim();
+        if (name.Length <= 15)
+        {
+            return name;
+        }
+
+        var space = name[..14].LastIndexOf(' ');
+        return name[..(space > 5 ? space : 13)].TrimEnd() + "…";
+    }
+
     /// <summary>The line under an item's name ("Game Boy · Complete in box").</summary>
     /// <param name="item">The item.</param>
     /// <returns>The words.</returns>

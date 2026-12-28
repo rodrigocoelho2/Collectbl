@@ -82,4 +82,19 @@ public enum TranslationKeys
 
     /// <summary>Not a barcode (EAN/UPC digits).</summary>
     BarcodeInvalid,
+
+    /// <summary>The listing isn't kept any more.</summary>
+    ListingNotFound,
+
+    /// <summary>Photos are off (no Gemini key).</summary>
+    AiOff,
+
+    /// <summary>Every Gemini model is overloaded.</summary>
+    AiBusy,
+
+    /// <summary>Gemini refused or can't be reached.</summary>
+    AiUnreachable,
+
+    /// <summary>Not a photo, or too big.</summary>
+    PhotoInvalid,
 }

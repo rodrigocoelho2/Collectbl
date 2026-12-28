@@ -11,18 +11,43 @@
 
 <section class="page-head rise">
     <div>
-        <h1>@(Model.Wishlist ? "Add to the wishlist" : "Add to the shelf")</h1>
-        <p class="soft">Find it, pick the platform, say what you have of it.</p>
-    </div>
-    <div class="head-actions">
-        <a class="btn ghost" href="/add/import">@Icons.Get("list")Import a list</a>
-        <a class="btn ghost" href="/add/covers">@Icons.Get("image")Find covers</a>
-        <a class="btn ghost" href="/add@(Model.Wishlist ? string.Empty : "?wishlist=true")">@Icons.Get(Model.Wishlist ? "shelf" : "heart")@(Model.Wishlist ? "To the shelf instead" : "To the wishlist instead")</a>
+        <h1>@(Model.Wishlist ? "Add to your wishlist" : "Add")</h1>
     </div>
 </section>
+<partial name="_AddModes" />
 
-<section class="card add-card rise d1" data-add data-wishlist="@(Model.Wishlist ? "true" : "false")">
-    <h2>A game</h2>
+@if (Model.Mode == "photo")
+{
+    <section class="snap rise d1" data-snap>
+        @if (!Model.AiEnabled)
+        {
+            <p class="price-note">Reading photos needs a Gemini key: put it in <code>.env</code> as <code>COLLECTBL_AI_API_KEY</code> and update Collectbl.</p>
+        }
+        else
+        {
+            <label class="snap-box" data-snap-box>
+                <input type="file" accept="image/*" data-snap-file />
+                <img alt="" data-snap-img hidden />
+                <i class="snap-scan" aria-hidden="true"></i>
+                <span data-snap-label>@Icons.Get("camera")<b>Take or pick a photo</b><small>Spines on a shelf, boxes in a pile, cartridges on a table: anything with names you can read.</small></span>
+            </label>
+            <p class="soft" data-snap-note aria-live="polite">Nothing is added until you confirm the list. The photo goes to Google's Gemini to be read and isn't kept here.</p>
+            <button type="button" class="btn wide" data-snap-again hidden>Try the same photo again</button>
+            <form method="post" action="/add/import/check" data-snap-form>
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="text" />
+            </form>
+        }
+    </section>
+    return;
+}
+
+@if (Model.Mode == "shop")
+{
+    <p class="soft rise">Seen something? Find it, say what they're asking, and see whether to take it.</p>
+}
+<section class="card add-card rise d1" data-add data-mode="@Model.Mode" data-wishlist="@(Model.Wishlist ? "true" : "false")">
+    <h2>@(Model.Mode == "shop" ? "What is it?" : "A game")</h2>
     @if (igdb)
     {
         <form class="add-search" action="/add" method="get" role="search" data-add-search>
@@ -50,7 +75,7 @@
                     }
                 </select>
             </label>
-            <button type="button" class="btn ghost" data-scan>@Icons.Get("barcode")<span>Scan barcode</span></button>
+            <button type="button" class="btn ghost" data-scan>@Icons.Get("barcode")<span>Barcode</span></button>
         </form>
         <div class="results" data-add-results aria-live="polite">
             <p class="faint">Type a name: the catalog has every game, with its cover.</p>
@@ -64,25 +89,35 @@
     }
 </section>
 
-<section class="card add-card rise d2">
+@if (Model.Mode == "shop")
+{
+    <section class="deal-slot" data-deal-slot aria-live="polite"></section>
+}
+<section class="card add-card rise d2" data-add-consoles>
     <h2>A console</h2>
     <div class="console-grid">
         @foreach (var p in Platforms.All.Where(static p => p.Key != Platforms.OtherKey))
         {
-            <a class="console-pick" href="/add/new?kind=Console&platform=@p.Key@(wish)" style="--tint:@p.Colour">
+            <a class="console-pick" href="/add/new?kind=Console&platform=@p.Key@(wish)" data-pick style="--tint:@p.Colour">
                 <i aria-hidden="true"></i><span>@p.Name</span>
             </a>
         }
     </div>
 </section>
 
-<section class="card add-card rise d3">
-    <h2>Something else</h2>
-    <div class="add-other">
-        <a class="btn ghost" href="/add/new?kind=Accessory@(wish)">@Icons.Get("pad")A controller or accessory</a>
-        <a class="btn ghost" href="/add/new?kind=Other@(wish)">@Icons.Get("book")A guide, a poster, anything</a>
-    </div>
-</section>
+@if (Model.Mode != "shop")
+{
+    <section class="card add-card rise d3">
+        <h2>Something else</h2>
+        <div class="add-other">
+            <a class="btn ghost" href="/add/new?kind=Accessory@(wish)">A controller or accessory</a>
+            <a class="btn ghost" href="/add/new?kind=Other@(wish)">A guide, a poster, anything</a>
+            <a class="btn ghost" href="/add/import">Paste a list</a>
+            <a class="btn ghost" href="/add/covers">Find missing covers</a>
+            <a class="btn ghost" href="/add@(Model.Wishlist ? string.Empty : "?wishlist=true")">@(Model.Wishlist ? "To the shelf instead" : "To the wishlist instead")</a>
+        </div>
+    </section>
+}
 
 <dialog class="dlg scan-dlg" id="scan-dialog" aria-labelledby="scan-title" data-scan-dialog data-prices="@(Model.PricesEnabled ? "true" : "false")">
     <header class="dlg-head">

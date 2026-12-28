@@ -1,0 +1,68 @@
+@model SetsPageModel
+@using Collectbl.Library.Platforms
+@{
+    Layout = "_App";
+    ViewData["Title"] = "Sets";
+    var sets = Model.Data.Sets;
+    string Add(SetGameDTO g) => $"/add/new?kind=Game&platform={g.PlatformKey}&name={Uri.EscapeDataString(g.Name)}&wishlist=true"
+        + (g.IgdbId is { } id ? $"&igdb={id}" : string.Empty) + (g.CoverImageId is { } c ? $"&cover={c}" : string.Empty) + (g.Year is { } y ? $"&year={y}" : string.Empty);
+    string Note(SetDTO s)
+    {
+        var missing = s.Games.Count - s.Have;
+        if (missing == 0)
+        {
+            return $"All here. Together they're worth {Fmt.Euro(s.Value)}.";
+        }
+
+        var priced = missing - s.Unpriced;
+        var how = s.Tier == PriceTier.Complete ? "complete" : "loose";
+        return priced == 0 ? $"{missing} missing. Their prices are being looked up."
+            : $"{missing} missing, about {Fmt.Euro(s.ToFinish)} {how}{(s.Unpriced > 0 ? $" ({s.Unpriced} without a price yet)" : string.Empty)}.";
+    }
+}
+
+<section class="page-head rise">
+    <div>
+        <h1>Sets</h1>
+        <p class="soft">What you've finished, and what's still out there.</p>
+    </div>
+    @if (Model.Data.Checking)
+    {
+        <p class="soft small" data-checking-sets>Looking up covers and prices of the missing ones…</p>
+    }
+</section>
+
+@if (sets.Count == 0)
+{
+    <section class="empty rise">
+        <h2>No sets started yet</h2>
+        <p class="soft">Once you have a game of a series Collectbl knows (Pokémon, Zelda, Mario, Metroid, Final Fantasy…), its set shows up here with what's missing.</p>
+        <a class="btn" href="/add">Add something</a>
+    </section>
+}
+@foreach (var set in sets)
+{
+    <section class="set rise@(set.Have == set.Games.Count ? " done" : string.Empty)">
+        <div class="set-head">
+            <h2>@set.Name</h2>
+            <b>@set.Have of @set.Games.Count</b>
+        </div>
+        <p class="soft">@Note(set)</p>
+        <div class="set-bar" aria-hidden="true">
+            @foreach (var g in set.Games)
+            {
+                <i class="@(g.Owned ? "on" : null)"></i>
+            }
+        </div>
+        <div class="set-row">
+            @foreach (var g in set.Games)
+            {
+                <a class="set-game@(g.Owned ? " owned" : g.Wishlisted ? " wanted" : string.Empty)" href="@(g.ItemId is { } item ? $"/items/{item}" : Add(g))" style="--pc:@Platforms.Get(g.PlatformKey).Colour" title="@g.Name" @(g.ItemId is null ? "data-no-prefetch" : null)>
+                    <span class="set-cover">@if (g.CoverImageId is { } cover) { <img class="cover-img" src="@Igdb.Url(cover, Igdb.CoverBig)" alt="" loading="lazy" decoding="async" /> }<b>@g.Short</b></span>
+                    <span class="set-price">@(g.Owned ? "Yours" : g.Price is { } p ? Fmt.Euro(p) : "No price yet")</span>
+                    <small>@(g.Owned ? Fmt.Euro(g.Price) : g.Wishlisted ? "On your wishlist" : "Add to wishlist")</small>
+                </a>
+            }
+        </div>
+    </section>
+}

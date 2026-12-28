@@ -63,6 +63,49 @@ public sealed class PriceServiceTests
         Assert.Equal("eBay answered 500", Assert.Single(repository.Saved).Problem);
     }
 
+    [Fact]
+    public async Task NotMine_IsLeftOut_AndThePriceIsWorkedOutAgain_WithoutAskingEbay()
+    {
+        var handler = new FakeEbay(Page);
+        var repository = new FakePrices();
+        var service = Service(handler, repository);
+        await service.RefreshAsync(7);
+        var asked = handler.Paths.Count;
+
+        await repository.VerdictAsync(7, "v1|4|0", (byte)ListingVerdict.NotMine);
+        Assert.True(await service.RecountAsync(7));
+
+        var saved = repository.Saved[^1];
+        Assert.Null(saved.Complete);
+        Assert.Equal(30m, saved.Loose);
+        Assert.False(saved.Checked);
+        Assert.Equal(asked, handler.Paths.Count);
+        var row = repository.Listings.Single(static l => l.ListingID == "v1|4|0");
+        Assert.Equal((byte)ListingState.LeftOut, row.State);
+        Assert.Equal("You said it isn't yours", row.Reason);
+    }
+
+    [Fact]
+    public async Task ACountedListingThatWent_IsAProbableSale_AndWeighsMore()
+    {
+        var handler = new FakeEbay(Page) { Ended = ["v1|9|0"] };
+        var repository = new FakePrices
+        {
+            Listings =
+            [
+                new ListingRow { ProductID = 7, ListingID = "v1|9|0", Site = "EBAY_ES", Title = "Pokemon Yellow Game Boy", Price = 24m, Tier = 1, FirstSeen = DateTime.UtcNow.AddDays(-9), LastSeen = DateTime.UtcNow.AddDays(-1) },
+                new ListingRow { ProductID = 7, ListingID = "v1|8|0", Site = "EBAY_ES", Title = "Pokemon Yellow Game Boy", Price = 70m, Tier = 1, FirstSeen = DateTime.UtcNow.AddDays(-9), LastSeen = DateTime.UtcNow.AddDays(-1) },
+            ],
+        };
+
+        await Service(handler, repository).RefreshAsync(7);
+
+        Assert.Equal(["v1|9|0"], repository.Gone);
+        var saved = Assert.Single(repository.Saved);
+        Assert.Equal(24m, saved.Loose);
+        Assert.Equal(3, saved.LooseCount);
+    }
+
     private static PriceService Service(FakeEbay handler, FakePrices repository)
     {
         var options = Options.Create(new CollectblOptions { ApiKey = "k", EbayClientId = "id", EbayClientSecret = "secret" });
@@ -79,6 +122,8 @@ public sealed class PriceServiceTests
     {
         public HttpStatusCode? Fail { get; init; }
 
+        public List<string> Ended { get; init; } = [];
+
         public int Tokens { get; private set; }
 
         public List<string> Sites { get; } = [];
@@ -91,6 +136,14 @@ public sealed class PriceServiceTests
             {
                 Tokens++;
                 return Task.FromResult(Json("""{"access_token":"t0k3n","expires_in":7200,"token_type":"Application Access Token"}"""));
+            }
+
+            if (request.RequestUri.AbsolutePath.Contains("/item/", StringComparison.Ordinal))
+            {
+                var id = Uri.UnescapeDataString(request.RequestUri.AbsolutePath.Split("/item/")[1]);
+                return Task.FromResult(Ended.Contains(id)
+                    ? new HttpResponseMessage(HttpStatusCode.NotFound) { Content = new StringContent("{}") }
+                    : Json("""{"estimatedAvailabilities":[{"estimatedAvailabilityStatus":"IN_STOCK"}]}"""));
             }
 
             Sites.Add(request.Headers.GetValues("X-EBAY-C-MARKETPLACE-ID").Single());
@@ -126,5 +179,38 @@ public sealed class PriceServiceTests
         public Task<List<PriceDayRow>> HistoryAsync(int productId, DateOnly from) => Task.FromResult(new List<PriceDayRow>());
 
         public Task SetQueryAsync(int productId, string? query) => Task.CompletedTask;
+
+        public List<ListingRow> Listings { get; set; } = [];
+
+        public List<string> Gone { get; } = [];
+
+        public Task<List<ListingRow>> ListingsAsync(int productId) => Task.FromResult(Listings);
+
+        public Task SaveListingsAsync(int productId, IReadOnlyList<ListingRow> rows, IReadOnlyList<string> gone, bool seen)
+        {
+            Gone.AddRange(gone);
+            foreach (var row in rows)
+            {
+                var old = Listings.FirstOrDefault(l => l.ListingID == row.ListingID);
+                row.Verdict = old?.Verdict ?? 0;
+                row.FirstSeen = old?.FirstSeen ?? DateTime.UtcNow;
+                Listings = [.. Listings.Where(l => l != old), row];
+            }
+
+            return Task.CompletedTask;
+        }
+
+        public Task<bool> VerdictAsync(int productId, string listingId, byte verdict)
+        {
+            var row = Listings.FirstOrDefault(l => l.ListingID == listingId);
+            if (row is not null)
+            {
+                row.Verdict = verdict;
+            }
+
+            return Task.FromResult(row is not null);
+        }
+
+        public Task<List<ListingRow>> QuestionsAsync(Guid userId) => Task.FromResult(Listings);
     }
 }

@@ -24,6 +24,11 @@ internal interface ICatalogService
     /// <param name="code">The digits under the barcode.</param>
     /// <returns>The title and the words to search.</returns>
     Task<ServiceApiResponse<BarcodeDTO>> BarcodeAsync(string? code);
+
+    /// <summary>Recognises the games in a photo.</summary>
+    /// <param name="item">The photo.</param>
+    /// <returns>The games (none, with the problem, when Gemini can't read it now).</returns>
+    Task<ServiceApiResponse<ShelfDTO>> ShelfAsync(ShelfRequest item);
 }
 
 /// <summary>
@@ -31,18 +36,24 @@ internal interface ICatalogService
 /// </summary>
 /// <param name="catalog">The catalog (IGDB, or none).</param>
 /// <param name="ebay">eBay (barcodes).</param>
-/// <param name="options">The eBay sites.</param>
+/// <param name="gemini">Reads photos.</param>
+/// <param name="options">The eBay sites and the keys.</param>
 /// <param name="globalizationHelper">Messages.</param>
 /// <param name="logger">Logger.</param>
 internal sealed partial class CatalogService(
     IGameCatalog catalog,
     EbayClient ebay,
+    GeminiClient gemini,
     IOptions<CollectblOptions> options,
     IGlobalizationHelper globalizationHelper,
     ILogger<CatalogService> logger) : ICatalogService
 {
     private const string FieldQuery = "Query";
     private const string FieldCode = "Code";
+    private const string FieldImage = "Image";
+
+    // 8 MB in base64.
+    private const int MaxPhoto = 11 * 1024 * 1024;
 
     /// <summary>Words of a listing title that aren't the game's name.</summary>
     private static readonly string[] TitleNoise =
@@ -133,6 +144,37 @@ internal sealed partial class CatalogService(
         }
 
         return ServiceApiResponse<BarcodeDTO>.Success(result);
+    }
+
+    /// <inheritdoc />
+    public async Task<ServiceApiResponse<ShelfDTO>> ShelfAsync(ShelfRequest item)
+    {
+        if (!options.Value.HasAi)
+        {
+            var message = await globalizationHelper.TranslateAsync(nameof(TranslationKeys.AiOff));
+            return ServiceApiResponse<ShelfDTO>.ValidationProblems(message).AddError(string.Empty, message);
+        }
+
+        if (item.MimeType is not ("image/jpeg" or "image/png" or "image/webp")
+            || string.IsNullOrWhiteSpace(item.Image) || item.Image.Length > MaxPhoto || !System.Buffers.Text.Base64.IsValid(item.Image))
+        {
+            var error = await globalizationHelper.ValidationErrorAsync(FieldImage, nameof(TranslationKeys.PhotoInvalid));
+            return ServiceApiResponse<ShelfDTO>.ValidationProblems(error.Message).AddError(FieldImage, error.Message);
+        }
+
+        try
+        {
+            return ServiceApiResponse<ShelfDTO>.Success(new ShelfDTO { Games = await gemini.ReadShelfAsync(item.Image, item.MimeType) });
+        }
+        catch (PhotoUnreadableException exception)
+        {
+            return ServiceApiResponse<ShelfDTO>.Success(new ShelfDTO
+            {
+                Problem = exception.Busy
+                    ? await globalizationHelper.TranslateAsync(nameof(TranslationKeys.AiBusy))
+                    : await globalizationHelper.TranslateAsync(nameof(TranslationKeys.AiUnreachable), exception.Message),
+            });
+        }
     }
 
     /// <summary>

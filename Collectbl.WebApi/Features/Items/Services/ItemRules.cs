@@ -3,6 +3,7 @@ using Collectbl.Library.Enums;
 using Collectbl.Library.Items;
 using Collectbl.WebApi.Features.Items.Models.DTOs;
 using Collectbl.WebApi.Features.Items.Models.Entities;
+using Collectbl.WebApi.Features.Prices.Models.Entities;
 using Collectbl.WebApi.Features.Prices.Services;
 
 namespace Collectbl.WebApi.Features.Items.Services;
@@ -149,6 +150,73 @@ internal static class ItemRules
             PriceProblem = row.Problem,
             AddedAt = new DateTimeOffset(DateTime.SpecifyKind(row.AddedAt, DateTimeKind.Utc)),
         };
+    }
+
+    /// <summary>A listing kept, as the Website gets it.</summary>
+    /// <param name="row">The listing.</param>
+    /// <returns>The DTO.</returns>
+    public static ListingDTO ToListing(ListingRow row) => new()
+    {
+        Id = row.ListingID,
+        Title = row.Title,
+        Price = row.Price,
+        Tier = row.Tier is { } tier ? (PriceTier)tier : null,
+        Url = row.Url,
+        State = (ListingState)row.State,
+        Reason = row.Reason,
+        Verdict = (ListingVerdict)row.Verdict,
+        GoneOn = row.GoneAt is { } at ? DateOnly.FromDateTime(at) : null,
+    };
+
+    /// <summary>
+    /// What Check asks: the listings the guide isn't sure of and what each would do to the value of the copy, the
+    /// biggest change first. A listing about another condition than the copy's changes nothing and isn't asked.
+    /// </summary>
+    /// <param name="items">The items owned and wanted.</param>
+    /// <param name="listings">The listings of the products with something to ask.</param>
+    /// <param name="now">Now (UTC).</param>
+    /// <returns>The questions.</returns>
+    public static List<QuestionDTO> Questions(IReadOnlyList<ItemRow> items, IReadOnlyList<ListingRow> listings, DateTime now)
+    {
+        var questions = new List<(QuestionDTO Question, decimal Change)>();
+        foreach (var product in listings.GroupBy(static l => l.ProductID))
+        {
+            var item = items.Where(i => i.ProductID == product.Key && i.ManualValue is null).OrderBy(static i => i.Status).ThenByDescending(static i => i.HasBox).FirstOrDefault();
+            if (item is null)
+            {
+                continue;
+            }
+
+            var completeness = Completeness(item);
+            decimal? Price(PriceTier tier, ListingRow? plus) => PriceService.PriceFrom(product, tier, plus is not null && plus.Tier == (byte)tier ? plus : null, now);
+            decimal? Value(ListingRow? plus) => Copies.Value(completeness, Price(PriceTier.Loose, plus), Price(PriceTier.Complete, plus), Price(PriceTier.Sealed, plus));
+
+            var before = Value(null);
+            foreach (var listing in product.Where(static l => l.State == (byte)ListingState.Unsure && l.Verdict == 0 && l.GoneAt is null))
+            {
+                var after = Value(listing);
+                if (after is null || after == before)
+                {
+                    continue;
+                }
+
+                questions.Add((new QuestionDTO
+                {
+                    ItemId = item.ItemID,
+                    Name = item.Name,
+                    PlatformKey = item.PlatformKey,
+                    Variant = item.Variant,
+                    CoverImageId = item.CoverImageID,
+                    Kind = (ItemKind)item.Kind,
+                    Completeness = completeness,
+                    Listing = ToListing(listing),
+                    ValueNow = before,
+                    ValueIf = after,
+                }, Math.Abs(after.Value - (before ?? 0m))));
+            }
+        }
+
+        return [.. questions.OrderByDescending(static q => q.Change).Select(static q => q.Question)];
     }
 
     /// <summary>

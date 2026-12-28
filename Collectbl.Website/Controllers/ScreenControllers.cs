@@ -25,8 +25,75 @@ public sealed class HomeController(CollectblClient apiClient) : WebsiteBaseContr
     public async Task<IActionResult> Index()
     {
         var page = Shell(new HomePageModel(), AppSection.Home);
-        return await ScreenAsync("Index", page, async p => p.Home = await Api.ItemsHomeAsync(UserId));
+        return await ScreenAsync("Index", page, async p =>
+        {
+            var home = Api.ItemsHomeAsync(UserId);
+            var items = Api.ItemsListAsync(UserId);
+            p.Home = await home;
+            p.Pieces = [.. (await items).Items
+                .Where(static i => i.Status == ItemStatus.Owned)
+                .OrderByDescending(static i => i.Value ?? -1m)
+                .ThenBy(static i => i.Name, StringComparer.OrdinalIgnoreCase)
+                .Take(MaxPieces)];
+        });
     }
+
+    // The most pieces to swipe through: the most valuable ones.
+    private const int MaxPieces = 60;
+}
+
+/// <summary>
+/// The covers, from this address: the page scripts read a cover's colour to paint the page with it, which a browser
+/// only allows for images of the same site.
+/// </summary>
+/// <param name="httpClientFactory">Makes the HTTP client.</param>
+[Authorize]
+public sealed partial class CoverController(IHttpClientFactory httpClientFactory) : Controller
+{
+    /// <summary>The name of the HTTP client.</summary>
+    public const string HttpClientName = "covers";
+
+    /// <summary>A small cover.</summary>
+    /// <param name="id">IGDB's image id.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The image.</returns>
+    [HttpGet("/cover/{id}.jpg")]
+    [ResponseCache(Duration = 31536000, Location = ResponseCacheLocation.Client)]
+    public async Task<IActionResult> Small(string id, CancellationToken cancellationToken)
+    {
+        if (!ImageId().IsMatch(id))
+        {
+            return NotFound();
+        }
+
+        try
+        {
+            using var response = await httpClientFactory.CreateClient(HttpClientName).GetAsync(new Uri(Igdb.Url(id, Igdb.CoverSmall)), cancellationToken);
+            return response.IsSuccessStatusCode && response.Content.Headers.ContentType?.MediaType?.StartsWith("image/", StringComparison.Ordinal) == true
+                ? File(await response.Content.ReadAsByteArrayAsync(cancellationToken), "image/jpeg")
+                : NotFound();
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+        {
+            return StatusCode(StatusCodes.Status502BadGateway);
+        }
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex("^[a-z0-9_]{1,40}$")]
+    private static partial System.Text.RegularExpressions.Regex ImageId();
+}
+
+/// <summary>
+/// The sets: the series an account has started, and what's missing.
+/// </summary>
+/// <param name="apiClient">The API client.</param>
+public sealed class SetsController(CollectblClient apiClient) : WebsiteBaseController(apiClient)
+{
+    /// <summary>The sets.</summary>
+    /// <returns>The view.</returns>
+    [HttpGet("/sets")]
+    public async Task<IActionResult> Index() =>
+        await ScreenAsync("Index", Shell(new SetsPageModel(), AppSection.Sets), async p => p.Data = await Api.SetsListAsync(UserId));
 }
 
 /// <summary>
@@ -64,14 +131,25 @@ public sealed class CollectionController(CollectblClient apiClient) : WebsiteBas
     [HttpGet("/collection/check")]
     public async Task<IActionResult> Check()
     {
-        var page = Shell(new ValueCheckPageModel(), AppSection.Collection);
+        var page = Shell(new ValueCheckPageModel(), AppSection.Check);
         return await ScreenAsync("Check", page, async p =>
         {
             p.PricesEnabled = (await Api.HealthGetAsync()).PricesEnabled;
+            p.Questions = await Api.ItemsQuestionsAsync(UserId);
             p.Rows = ValueCheck.Rows((await Api.ItemsListAsync(UserId)).Items, DateTimeOffset.UtcNow);
             p.Text = ValueCheck.AsText(p.Rows);
         });
     }
+
+    /// <summary>How many listings Check has to ask about (the number on its tab).</summary>
+    /// <returns>The number, or the errors.</returns>
+    [HttpGet("/collection/check/count")]
+    public async Task<IActionResult> CheckCount() =>
+        Json(await CallAsync(async () =>
+        {
+            var questions = await Api.ItemsQuestionsAsync(UserId);
+            return questions.Questions.Count + questions.More;
+        }));
 
     private async Task<IActionResult> PageAsync(bool wishlist, string? kind, string? platform, string? sort, string? view, string? q)
     {
@@ -88,7 +166,7 @@ public sealed class CollectionController(CollectblClient apiClient) : WebsiteBas
                 },
                 Platform = Platforms.IsKnown(platform) ? Platforms.Get(platform).Key : null,
                 Sort = sort is not null && Sorts.Contains(sort) ? sort : "value",
-                View = view == "list" ? "list" : "grid",
+                View = view is "list" or "grid" or "shelf" ? view : wishlist ? "grid" : "shelf",
                 Query = string.IsNullOrWhiteSpace(q) ? null : q.Trim(),
             },
             wishlist ? AppSection.Wishlist : AppSection.Collection);
@@ -153,6 +231,33 @@ public sealed class ItemsController(CollectblClient apiClient) : WebsiteBaseCont
             IsSealed = form.IsSealed,
         })));
 
+    /// <summary>The item's price panel on its own (after a part or a listing changed, and on Home's side).</summary>
+    /// <param name="id">The item.</param>
+    /// <param name="home">On Home: with the facts and a way to the item's page.</param>
+    /// <returns>The panel.</returns>
+    [HttpGet("/items/{id:long}/panel")]
+    public async Task<IActionResult> Panel(long id, bool home = false)
+    {
+        try
+        {
+            ViewData["Home"] = home;
+            return PartialView("~/Views/Items/_Price.cshtml", PriceView.Of(await Api.ItemsDetailAsync(UserId, id)));
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or CollectblApiException)
+        {
+            return StatusCode(StatusCodes.Status502BadGateway);
+        }
+    }
+
+    /// <summary>Says whether a listing is the same thing as the item.</summary>
+    /// <param name="id">The item.</param>
+    /// <param name="form">The listing and what it is.</param>
+    /// <returns>The item with its new value, or the errors.</returns>
+    [HttpPost("/items/{id:long}/listing")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Listing(long id, [FromBody] ListingForm form) =>
+        Json(await CallAsync(async () => (await Api.ItemsListingAsync(new ItemListingRequest { UserId = UserId, ItemId = id, ListingId = form.Id, Verdict = form.Verdict })).Item));
+
     /// <summary>Checks the price on eBay now, or with other search words.</summary>
     /// <param name="id">The item.</param>
     /// <param name="form">Whether the words change, and to what.</param>
@@ -213,9 +318,10 @@ public sealed class AddController(CollectblClient apiClient) : WebsiteBaseContro
     /// <param name="q">Text to search with at once.</param>
     /// <param name="platform">Platform to search on.</param>
     /// <param name="wishlist">Add to the wishlist.</param>
+    /// <param name="mode">search, photo or shop.</param>
     /// <returns>The view.</returns>
     [HttpGet("/add")]
-    public async Task<IActionResult> Index(string? q, string? platform, bool wishlist = false)
+    public async Task<IActionResult> Index(string? q, string? platform, bool wishlist = false, string? mode = null)
     {
         var page = Shell(
             new AddPageModel
@@ -223,6 +329,7 @@ public sealed class AddController(CollectblClient apiClient) : WebsiteBaseContro
                 Query = string.IsNullOrWhiteSpace(q) ? null : q.Trim(),
                 Platform = Platforms.IsKnown(platform) ? Platforms.Get(platform).Key : null,
                 Wishlist = wishlist,
+                Mode = mode is "photo" or "shop" ? mode : "search",
             },
             AppSection.Add);
         return await ScreenAsync("Index", page, async p =>
@@ -230,7 +337,51 @@ public sealed class AddController(CollectblClient apiClient) : WebsiteBaseContro
             var health = await Api.HealthGetAsync();
             p.Source = health.Source;
             p.PricesEnabled = health.PricesEnabled;
+            p.AiEnabled = health.AiEnabled;
         });
+    }
+
+    /// <summary>Reads the games in a photo, as lines for the import list.</summary>
+    /// <param name="form">The photo.</param>
+    /// <returns>The lines, or why it couldn't.</returns>
+    [HttpPost("/add/photo")]
+    [ValidateAntiForgeryToken]
+    [RequestSizeLimit(12 * 1024 * 1024)]
+    public async Task<IActionResult> Photo([FromBody] ShelfRequest form) =>
+        Json(await CallAsync(async () =>
+        {
+            var found = await Api.CatalogShelfAsync(form);
+            return new { found.Problem, found.Games.Count, Text = ImportList.FromPhoto(found.Games) };
+        }));
+
+    /// <summary>What to know before paying for something in a shop.</summary>
+    /// <param name="query">What it is.</param>
+    /// <returns>The panel with the slider, or the problem.</returns>
+    [HttpGet("/add/deal")]
+    public async Task<IActionResult> Deal([FromQuery] NewItemQuery query)
+    {
+        try
+        {
+            ViewData["Query"] = query;
+            return PartialView("_Deal", await Api.DealsCheckAsync(new DealRequest
+            {
+                UserId = UserId,
+                Kind = query.Kind ?? ItemKind.Game,
+                IgdbId = query.Igdb,
+                Name = query.Name ?? (Platforms.IsKnown(query.Platform) ? Platforms.Get(query.Platform).Name : null),
+                PlatformKey = query.Platform,
+                CoverImageId = query.Cover,
+                Year = query.Year,
+            }));
+        }
+        catch (CollectblApiException exception)
+        {
+            return Content(string.Join(" ", exception.ToValidationErrors().Select(static e => e.Message)), "text/plain");
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+        {
+            return Content(ApiUnavailableMessage, "text/plain");
+        }
     }
 
     /// <summary>The form for one thing (prefilled from the search, or empty for one typed in by hand).</summary>
@@ -248,6 +399,8 @@ public sealed class AddController(CollectblClient apiClient) : WebsiteBaseContro
             CoverImageId = query.Cover,
             Year = query.Year,
             Status = query.Wishlist ? ItemStatus.Wishlist : ItemStatus.Owned,
+            PaidPrice = query.Wishlist ? null : query.Paid,
+            TargetPrice = query.Wishlist ? query.Paid : null,
         };
 
         // A console's name is its platform's; a game in a disc case usually has its manual.
@@ -314,6 +467,12 @@ public sealed class AddController(CollectblClient apiClient) : WebsiteBaseContro
             }
 
             p.Rows = [.. lines.Select(static l => new ImportRow { Line = l })];
+            var mine = (await Api.ItemsListAsync(UserId)).Items.Where(static i => i.Status == ItemStatus.Owned).ToList();
+            foreach (var row in p.Rows)
+            {
+                row.Have = ImportList.Has(mine, row.Line.Request, null);
+            }
+
             if (p.Source != CatalogSource.Igdb)
             {
                 return;
@@ -329,6 +488,7 @@ public sealed class AddController(CollectblClient apiClient) : WebsiteBaseContro
                     var request = row.Line.Request;
                     (row.Candidates, row.Problem) = await LookUpAsync(request.Name ?? string.Empty, request.PlatformKey ?? Platforms.OtherKey, needCover: false);
                     (row.Pick, row.Sure) = ImportList.Match(request.Name ?? string.Empty, row.Candidates);
+                    row.Have = ImportList.Has(mine, request, row.Pick >= 0 ? row.Candidates[row.Pick] : null);
                 }
                 catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or CollectblApiException)
                 {
@@ -770,6 +930,16 @@ public sealed class PartsForm
     public bool IsSealed { get; set; }
 }
 
+/// <summary>What someone says about a listing.</summary>
+public sealed class ListingForm
+{
+    /// <summary>Gets or sets eBay's item id.</summary>
+    public string? Id { get; set; }
+
+    /// <summary>Gets or sets what it is.</summary>
+    public ListingVerdict Verdict { get; set; }
+}
+
 /// <summary>The price check of the item page.</summary>
 public sealed class PriceForm
 {
@@ -803,4 +973,7 @@ public sealed class NewItemQuery
 
     /// <summary>Gets or sets a value indicating whether it goes to the wishlist.</summary>
     public bool Wishlist { get; set; }
+
+    /// <summary>Gets or sets what it costs (from "I'm in a shop").</summary>
+    public string? Paid { get; set; }
 }

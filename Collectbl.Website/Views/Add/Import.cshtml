@@ -15,12 +15,12 @@
 
 <section class="page-head rise">
     <div>
-        <h1>Import a list</h1>
-        <p class="soft">One thing a line. Check it first: every game is looked up in the catalog, for its cover.</p>
+        <h1>@(Model.Rows is null ? "Paste a list" : "Is this right?")</h1>
+        <p class="soft">@(Model.Rows is null ? "One thing a line. Every game is looked up in the catalog, for its cover." : "Nothing is added yet. Untick what you don't want, and change the ones that aren't right.")</p>
     </div>
     <div class="head-actions">
-        <a class="btn ghost" href="/add/covers">@Icons.Get("image")Find covers</a>
-        <a class="btn ghost" href="/add">@Icons.Get("plus")One at a time</a>
+        <a class="btn ghost" href="/add/covers">Find covers</a>
+        <a class="btn ghost" href="/add">One at a time</a>
     </div>
 </section>
 
@@ -34,7 +34,7 @@
                 <textarea name="text" rows="12" spellcheck="false" placeholder="@Example" required>@Model.Text</textarea>
             </label>
             <div class="import-actions">
-                <button class="btn" type="submit">@Icons.Get("search")Check the list</button>
+                <button class="btn" type="submit">Check the list</button>
                 <span class="faint small">Up to @ImportList.MaxLines lines. Nothing is added until you confirm.</span>
             </div>
         </form>
@@ -60,6 +60,7 @@ else
 {
     var rows = Model.Rows;
     var good = rows.Count(static r => r.Line.IsValid);
+    var have = rows.Count(static r => r.Line.IsValid && r.Have);
     var unsure = rows.Count(r => r.Line.IsValid && r.Line.Request.Kind == ItemKind.Game && igdb && !r.Sure);
     <form method="post" action="/add/import" class="import-check rise d1" data-import-form>
         @Html.AntiForgeryToken()
@@ -68,6 +69,10 @@ else
         <div class="import-summary">
             <p>
                 <span><b>@Fmt.Plural(good, "line", "lines")</b> ready@(rows.Count > good ? $", {rows.Count - good} with a problem (left out)" : string.Empty).</span>
+                @if (have > 0)
+                {
+                    <span class="soft">@Fmt.Plural(have, "is", "are") already on your shelf, so @(have == 1 ? "it isn't" : "they aren't") ticked.</span>
+                }
                 @if (unsure > 0)
                 {
                     <span class="warn-text">@Fmt.Plural(unsure, "game needs", "games need") a look: the catalog's name isn't the same.</span>
@@ -78,8 +83,8 @@ else
                 }
             </p>
             <div class="import-actions">
-                <button class="btn ghost" type="submit" formaction="/add/import/edit" formnovalidate>@Icons.Get("edit")Change the list</button>
-                <button class="btn" type="submit" @(good == 0 ? "disabled" : null)>@Icons.Get("check")Add @Fmt.Plural(good, "thing", "things")</button>
+                <button class="btn ghost" type="submit" formaction="/add/import/edit" formnovalidate>Change the list</button>
+                <button class="btn" type="submit" @(good == 0 ? "disabled" : null)>Add the ticked ones</button>
             </div>
         </div>
 
@@ -94,7 +99,7 @@ else
                 var cls = !row.Line.IsValid ? "bad" : r.Kind == ItemKind.Game && igdb && !row.Sure ? "unsure" : "ok";
                 <li class="import-row @cls" data-import-row>
                     <label class="import-tick">
-                        <input type="checkbox" name="include@(n)" @(row.Line.IsValid ? "checked" : "disabled") />
+                        <input type="checkbox" name="include@(n)" @(!row.Line.IsValid ? "disabled" : row.Have ? null : "checked") />
                         <span class="sr-only">Add line @n</span>
                     </label>
                     <span class="import-thumb" style="--tint:@platform.Colour" data-import-thumb data-short="@platform.Short">
@@ -113,6 +118,10 @@ else
                             @if (r.Status == ItemStatus.Wishlist)
                             {
                                 <span class="tag">wishlist</span>
+                            }
+                            else if (row.Have)
+                            {
+                                <span class="tag have-tag">you have it</span>
                             }
                         </p>
                         <p class="faint small">

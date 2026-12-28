@@ -40,4 +40,12 @@ internal sealed class CatalogController(ICatalogService catalogService) : Intern
     [ProducesResponseType<BarcodeDTO>((int)HttpStatusCode.OK)]
     [SwaggerOperation(Summary = "CatalogBarcode", OperationId = "CatalogBarcode")]
     public async Task<ActionResult<BarcodeDTO>> CatalogBarcodeAsync(string? code) => (await catalogService.BarcodeAsync(code)).ToActionResult();
+
+    /// <summary>Recognises the games in a photo.</summary>
+    /// <param name="item">The photo.</param>
+    /// <returns>The games.</returns>
+    [HttpPost("shelf")]
+    [ProducesResponseType<ShelfDTO>((int)HttpStatusCode.OK)]
+    [SwaggerOperation(Summary = "CatalogShelf", OperationId = "CatalogShelf")]
+    public async Task<ActionResult<ShelfDTO>> CatalogShelfAsync(ShelfRequest item) => (await catalogService.ShelfAsync(item)).ToActionResult();
 }

@@ -20,6 +20,29 @@ namespace Collectbl.Website.Helpers;
 /// </summary>
 public static partial class ImportList
 {
+    /// <summary>What was recognised in a photo, as lines of the list.</summary>
+    /// <param name="games">The things.</param>
+    /// <returns>The text.</returns>
+    public static string FromPhoto(IEnumerable<ShelfGameDTO> games) => string.Join('\n', games.Select(static g =>
+    {
+        var type = g.Kind switch { ItemKind.Console => "console", ItemKind.Accessory => "accessory", _ => "game" };
+        var disc = Platforms.Get(g.PlatformKey).Media == "disc";
+        var has = g.Kind != ItemKind.Game ? "console" + (g.HasBox ? " box" : string.Empty) : g.HasBox ? "complete" : disc ? "disc" : "cartridge";
+        return $"{type} | {g.Title.Replace('|', ' ').Replace('\n', ' ')} | {g.PlatformKey ?? Platforms.OtherKey} | pal | {has}";
+    }));
+
+    /// <summary>Whether something on a line is already on the shelf: the same game of the catalog, or the same name, on the same platform.</summary>
+    /// <param name="owned">What's on the shelf.</param>
+    /// <param name="request">The line.</param>
+    /// <param name="pick">The catalog's game picked for it.</param>
+    /// <returns>True when it is.</returns>
+    public static bool Has(IEnumerable<ItemDTO> owned, ItemSaveRequest request, CatalogGameDTO? pick) => owned.Any(i =>
+        i.Kind == request.Kind
+        && i.PlatformKey == request.PlatformKey
+        && (i.Kind == ItemKind.Console
+            ? string.Equals(i.Variant ?? string.Empty, request.Variant ?? string.Empty, StringComparison.OrdinalIgnoreCase)
+            : (pick is not null && i.IgdbId == pick.Id) || string.Equals(i.Name, pick?.Name ?? request.Name, StringComparison.OrdinalIgnoreCase)));
+
     /// <summary>The most lines one import takes.</summary>
     public const int MaxLines = 300;
 

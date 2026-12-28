@@ -19,6 +19,7 @@
     <Folder Include="StoredProcedures\" />
     <Folder Include="StoredProcedures\Items\" />
     <Folder Include="StoredProcedures\Prices\" />
+    <Folder Include="StoredProcedures\Sets\" />
     <Folder Include="StoredProcedures\Users\" />
     <Folder Include="StoredProcedures\Values\" />
     <Folder Include="Scripts\" />
@@ -27,8 +28,10 @@
   <ItemGroup>
     <Build Include="Tables\dbo.Item.sql" />
     <Build Include="Tables\dbo.Product.sql" />
+    <Build Include="Tables\dbo.ProductListing.sql" />
     <Build Include="Tables\dbo.ProductPrice.sql" />
     <Build Include="Tables\dbo.ProductPriceDay.sql" />
+    <Build Include="Tables\dbo.SetProduct.sql" />
     <Build Include="Tables\dbo.User.sql" />
     <Build Include="Tables\dbo.ValueDay.sql" />
     <Build Include="StoredProcedures\Items\dbo.ItemDelete.sql" />
@@ -38,10 +41,16 @@
     <Build Include="StoredProcedures\Items\dbo.ItemSave.sql" />
     <Build Include="StoredProcedures\Items\dbo.ProductSetQuery.sql" />
     <Build Include="StoredProcedures\Items\dbo.ProductUpsert.sql" />
+    <Build Include="StoredProcedures\Prices\dbo.ListingList.sql" />
+    <Build Include="StoredProcedures\Prices\dbo.ListingQuestions.sql" />
+    <Build Include="StoredProcedures\Prices\dbo.ListingSave.sql" />
+    <Build Include="StoredProcedures\Prices\dbo.ListingVerdict.sql" />
     <Build Include="StoredProcedures\Prices\dbo.PriceSave.sql" />
     <Build Include="StoredProcedures\Prices\dbo.PriceTargets.sql" />
     <Build Include="StoredProcedures\Prices\dbo.ProductGet.sql" />
     <Build Include="StoredProcedures\Prices\dbo.ProductPriceHistory.sql" />
+    <Build Include="StoredProcedures\Sets\dbo.SetProductList.sql" />
+    <Build Include="StoredProcedures\Sets\dbo.SetProductSave.sql" />
     <Build Include="StoredProcedures\Users\dbo.UserCount.sql" />
     <Build Include="StoredProcedures\Users\dbo.UserCreate.sql" />
     <Build Include="StoredProcedures\Users\dbo.UserDelete.sql" />

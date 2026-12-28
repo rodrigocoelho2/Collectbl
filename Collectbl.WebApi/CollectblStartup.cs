@@ -7,11 +7,14 @@ using Collectbl.WebApi.Extensions.Time;
 using Collectbl.WebApi.Features;
 using Collectbl.WebApi.Features.Catalog;
 using Collectbl.WebApi.Features.Catalog.Services;
+using Collectbl.WebApi.Features.Deals.Services;
 using Collectbl.WebApi.Features.Items.Repositories;
 using Collectbl.WebApi.Features.Items.Services;
 using Collectbl.WebApi.Features.Jobs;
 using Collectbl.WebApi.Features.Prices.Repositories;
 using Collectbl.WebApi.Features.Prices.Services;
+using Collectbl.WebApi.Features.Sets.Repositories;
+using Collectbl.WebApi.Features.Sets.Services;
 using Collectbl.WebApi.Features.Users.Repositories;
 using Collectbl.WebApi.Features.Users.Services;
 using Collectbl.WebApi.Features.Values.Repositories;
@@ -78,6 +81,12 @@ internal static class CollectblStartup
             client.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
         });
 
+        services.AddHttpClient(GeminiClient.HttpClientName, static client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(60);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
+        });
+
         // Infrastructure
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<LocalDays>();
@@ -99,6 +108,7 @@ internal static class CollectblStartup
         services.AddSingleton<IItemRepository, ItemRepository>();
         services.AddSingleton<IPriceRepository, PriceRepository>();
         services.AddSingleton<IValueRepository, ValueRepository>();
+        services.AddSingleton<ISetRepository, SetRepository>();
 
         // Services
         services.AddSingleton<IUserService, UserService>();
@@ -106,6 +116,9 @@ internal static class CollectblStartup
         services.AddSingleton<PriceService>();
         services.AddSingleton<ValueService>();
         services.AddSingleton<IItemService, ItemService>();
+        services.AddSingleton<ISetService, SetService>();
+        services.AddSingleton<IDealService, DealService>();
+        services.AddSingleton<GeminiClient>();
         services.AddSingleton<ICatalogService, CatalogService>();
 
         // What Collectbl does on its own: the daily price check and the day's value of every collection.
@@ -134,6 +147,10 @@ internal static class CollectblStartup
         app.Logger.LogInformation(
             "Price guide: {Prices}",
             settings.HasEbay ? "eBay (" + string.Join(", ", settings.Marketplaces) + ")" : "off (set EBAY_CLIENT_ID and EBAY_CLIENT_SECRET)");
+
+        app.Logger.LogInformation(
+            "Photos: {Photos}",
+            settings.HasAi ? "Gemini (" + settings.AiModels + ")" : "off (set COLLECTBL_AI_API_KEY)");
 
         app.UseAuthentication();
         app.UseAuthorization();

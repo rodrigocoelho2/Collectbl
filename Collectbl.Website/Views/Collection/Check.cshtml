@@ -3,77 +3,75 @@
 @using Collectbl.Library.Platforms
 @{
     Layout = "_App";
-    ViewData["Title"] = "Check the values";
-    var rows = Model.Rows;
-    var flagged = rows.Count(static r => r.Severity >= ValueLevel.Warn);
-    var noPrice = rows.Count(static r => r.Item.Value is null);
-    var own = rows.Count(static r => r.Item.ValueSource == ValueSource.Manual);
-    var fine = rows.Count - flagged;
+    ViewData["Title"] = "Check";
+    var asks = Model.Questions.Questions;
+    var look = Model.Rows.Where(static r => r.Severity >= ValueLevel.Warn).ToList();
 }
 
 <section class="page-head rise">
     <div>
-        <h1>Check the values</h1>
-        <p class="soft">Every piece with its price and where it comes from. The ones worth a second look come first: open one to see the eBay listings behind it, give it other search words or your own value.</p>
-    </div>
-    <div class="head-actions">
-        <form method="post" action="/settings/check-prices">
-            @Html.AntiForgeryToken()
-            <button class="btn ghost" type="submit">@Icons.Get("refresh")Check every price now</button>
-        </form>
-        <a class="btn ghost" href="/collection">@Icons.Get("shelf")The shelf</a>
+        <h1 data-ask-title>@(asks.Count > 0 ? "Is this yours?" : "Nothing to ask")</h1>
+        <p class="soft" data-ask-lead>@(asks.Count > 0 ? "Collectbl wasn't sure about these listings. Swipe, or tap: each answer changes what something is worth." : "Every listing found its place. New doubts show up here after the morning check.")</p>
     </div>
 </section>
 
 @if (!Model.PricesEnabled)
 {
-    <div class="msg rise">@Icons.Get("info")<p>The price guide is off, so only the values you type count. Add a free eBay keyset (see <a href="/settings#prices">Settings</a>).</p></div>
+    <div class="msg rise"><p>The price guide is off, so only the values you type count. Add a free eBay keyset (see <a href="/settings#prices">Settings</a>).</p></div>
 }
 
-<section class="vc-summary rise d1">
-    <div class="tile vc-tile"><span class="tile-label">Pieces</span><b class="tile-num">@rows.Count</b></div>
-    <div class="tile vc-tile ok"><span class="tile-label">Look fine</span><b class="tile-num">@fine</b></div>
-    <div class="tile vc-tile warn"><span class="tile-label">Worth a look</span><b class="tile-num">@flagged</b></div>
-    <div class="tile vc-tile bad"><span class="tile-label">No price</span><b class="tile-num">@noPrice</b></div>
-    <div class="tile vc-tile"><span class="tile-label">Your own value</span><b class="tile-num">@own</b></div>
-</section>
-
-@if (flagged > 0)
+@if (asks.Count > 0)
 {
-    <details class="card rise d1">
-        <summary style="cursor:pointer;font-weight:700">The ones worth a look, as text</summary>
-        <p class="faint small" style="margin-top:8px">One a line: name, platform, region, what you have, the value, each price with its listings, and the flags. Handy to paste somewhere.</p>
-        <textarea readonly rows="8" class="mono" style="margin-top:10px;font-size:12.5px;white-space:pre;overflow-x:auto">@Model.Text</textarea>
-    </details>
+    <section class="asks rise d1" data-asks>
+        <div class="ask-pile">
+            @foreach (var (ask, n) in asks.Select(static (a, n) => (a, n)))
+            {
+                var p = Platforms.Get(ask.PlatformKey);
+                <article class="ask" data-ask="@ask.ItemId" data-listing="@ask.Listing.Id" data-now="@Fmt.Euro(ask.ValueNow)" data-then="@Fmt.Euro(ask.ValueIf)" data-name="@ask.Name" data-colour="@p.Colour" data-cover="@ask.CoverImageId" @(n > 0 ? "hidden" : null)>
+                    <p class="ask-from">Found on eBay</p>
+                    <h2>@ask.Listing.Title</h2>
+                    <b class="ask-price">@Fmt.Euro(ask.Listing.Price)</b>
+                    <div class="ask-piece"><partial name="_Piece" model="new PieceView(PieceView.ShapeOf(ask.Kind, p), ask.Kind == ItemKind.Console ? p.Short : ask.Name, p.Colour, ask.CoverImageId) { HasBox = ask.Completeness != Completeness.Loose, HasManual = true, Eager = n == 0 }" /></div>
+                    <p>@(ask.Listing.Reason ?? "It may not be the same"). @if (ask.Listing.Url is { } url) { <a href="@url" target="_blank" rel="noopener noreferrer">See it</a> }</p>
+                </article>
+            }
+        </div>
+        <div class="ask-foot">
+            <p><b data-ask-name>@asks[0].Name</b><span class="soft" data-ask-effect>@Fmt.Euro(asks[0].ValueNow) now, @Fmt.Euro(asks[0].ValueIf) if it counts</span></p>
+            <span class="soft" data-ask-left>1 of @asks.Count</span>
+        </div>
+        <div class="ask-acts">
+            <button type="button" class="btn big" data-answer="NotMine">Not mine</button>
+            <button type="button" class="btn ghost big" data-answer="Mine">That's mine</button>
+        </div>
+    </section>
+    <section class="answers" data-answers hidden></section>
 }
 
-<ol class="vc-rows rise d2">
-    @foreach (var row in rows)
-    {
-        var item = row.Item;
-        var platform = Platforms.Get(item.PlatformKey);
-        var css = row.Severity switch { ValueLevel.Bad => "bad", ValueLevel.Warn => "flagged", _ => string.Empty };
-        <li>
-            <a class="vc-row @css" href="/items/@item.Id">
-                <partial name="_Cover" model='new CoverView(item, ShowBadge: false, Css: "thumb")' />
-                <span class="vc-what">
-                    <b>@item.Name</b>
-                    <span class="faint small">@platform.Short · @Copies.Label(item.Region) · @Copies.Label(item.Completeness)@(item.Variant is { } v ? $" · {v}" : string.Empty)@(row.Listings > 0 ? $" · {Fmt.Plural(row.Listings, "listing", "listings")}" : string.Empty)</span>
-                    @if (row.Flags.Count > 0)
-                    {
-                        <span class="vc-flags">
-                            @foreach (var f in row.Flags)
-                            {
-                                <span class="vc-flag @(f.Level == ValueLevel.Bad ? "bad" : f.Level == ValueLevel.Info ? "ok" : string.Empty)">@f.Text</span>
-                            }
+@if (look.Count > 0)
+{
+    <section class="rise d2">
+        <div class="cu-head"><h2>Worth a second look</h2><span class="soft small">@Fmt.Plural(look.Count, "value", "values")</span></div>
+        <p class="soft">These have a price that doesn't look right, or none at all. Open one to see its listings.</p>
+        <ol class="vc-rows">
+            @foreach (var row in look)
+            {
+                var item = row.Item;
+                <li>
+                    <a class="vc-row" href="/items/@item.Id">
+                        <partial name="_Cover" model='new CoverView(item, ShowBadge: false, Css: "thumb")' />
+                        <span class="vc-what">
+                            <b>@item.Name</b>
+                            <span class="soft small">@string.Join(". ", row.Flags.Where(static f => f.Level >= ValueLevel.Warn).Select(static f => f.Text))</span>
                         </span>
-                    }
-                </span>
-                <span class="vc-nums">
-                    <b>@Fmt.Euro(item.Value)</b>
-                    <span class="faint small mono">L @Fmt.Euro(item.Loose) · C @Fmt.Euro(item.Complete) · S @Fmt.Euro(item.Sealed)</span>
-                </span>
-            </a>
-        </li>
-    }
-</ol>
+                        <b class="vc-value">@Fmt.Euro(item.Value)</b>
+                    </a>
+                </li>
+            }
+        </ol>
+    </section>
+}
+<form class="rise d2" method="post" action="/settings/check-prices">
+    @Html.AntiForgeryToken()
+    <button class="btn ghost" type="submit">Check every price now</button>
+</form>

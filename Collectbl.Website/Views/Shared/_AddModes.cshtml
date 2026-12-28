@@ -1,0 +1,6 @@
+@model AddPageModel
+<nav class="modes rise" aria-label="How">
+    <a href="/add@(Model.Wishlist ? "?wishlist=true" : string.Empty)" aria-current="@(Model.Mode == "search" ? "page" : null)">Search</a>
+    <a href="/add?mode=photo" aria-current="@(Model.Mode == "photo" ? "page" : null)">Photo</a>
+    <a href="/add?mode=shop" aria-current="@(Model.Mode == "shop" ? "page" : null)">In a shop</a>
+</nav>

@@ -29,6 +29,7 @@ internal static class CollectblWebsiteStartup
         services.AddAntiforgery(options => options.HeaderName = "RequestVerificationToken");
 
         services.AddCollectblClient(configuration);
+        services.AddHttpClient(Controllers.CoverController.HttpClientName, static client => client.Timeout = TimeSpan.FromSeconds(15));
 
         // Behind a reverse proxy (Nginx Proxy Manager, Cloudflare) the request arrives as plain HTTP: take the real scheme
         // and client from X-Forwarded-Proto / X-Forwarded-For, so links and the cookie are HTTPS.

@@ -1,0 +1,39 @@
+@model PieceView
+@{
+    // One piece in 3D, all in CSS (app.css, "The piece"): the cartridge, disc or console, and its box with the lid,
+    // the manual and what's inside. Which of them shows follows the data attributes, so the page scripts only set those.
+    var cover = Model.CoverImageId;
+    // (Razor writes an empty data attribute for null, so these are put together here: only what's true is there.)
+    var state = string.Concat(new[] { ("item", Model.HasItem), ("box", Model.HasBox), ("manual", Model.HasManual), ("sealed", Model.IsSealed), ("ghost", Model.Ghost) }
+        .Where(static a => a.Item2).Select(static a => $" data-{a.Item1}=\"true\""));
+}
+@functions {
+    private static readonly int[] Layers = [0, 1, 2, 3, 4, 5, 6, 7];
+}
+<div class="pc" aria-hidden="true" style="--pc:@Model.Colour" data-piece data-shape="@Model.Shape" @Html.Raw(state) data-vt="@(Model.ItemId is { } id ? "cover-" + id : null)">
+    <div class="pc-spin">
+        <div class="pc-solo">
+            @foreach (var i in Layers)
+            {
+                <i class="pc-layer" style="--z:@i"></i>
+            }
+            <span class="pc-front"><span class="pc-art"><b>@Model.Name</b>@if (cover is not null) { <img class="cover-img" src="@Igdb.Url(cover, Igdb.CoverBig)" alt="" draggable="false" loading="@(Model.Eager ? "eager" : "lazy")" decoding="async" /> }</span></span>
+            <span class="pc-back"></span>
+        </div>
+        <div class="pc-ghost"><i></i><i></i><i></i><i></i></div>
+        <div class="pc-pack">
+            <span class="pc-f f-back"></span>
+            <span class="pc-f f-left"><b>@Model.Name</b></span>
+            <span class="pc-f f-right"></span>
+            <span class="pc-f f-top"></span>
+            <span class="pc-f f-bottom"></span>
+            <span class="pc-tray"></span>
+            <span class="pc-manual"><i></i></span>
+            <span class="pc-inside"><i></i></span>
+            <span class="pc-lid">
+                <span class="pc-lid-out pc-art"><b>@Model.Name</b>@if (cover is not null) { <img class="cover-img" src="@Igdb.Url(cover, Igdb.CoverBig)" alt="" draggable="false" loading="@(Model.Eager ? "eager" : "lazy")" decoding="async" /> }</span>
+                <span class="pc-lid-in"></span>
+            </span>
+        </div>
+    </div>
+</div>

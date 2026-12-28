@@ -32,10 +32,10 @@
   <img src="docs/images/hero.png" alt="Collectbl: home on the computer and on the phone" width="100%">
 </p>
 
-> The prices are what eBay listings **ask** (not what things sold for), worked out by Collectbl from their titles: a
-> guide, not an appraisal. Your own value on an item always wins. Game data and covers come from
-> [IGDB](https://www.igdb.com) (Twitch); Collectbl keeps only the image ids. (*Collectbl* is a collectible that lost
-> an i somewhere behind the sofa.)
+> The prices come from eBay listings, worked out by Collectbl from their titles: a guide, not an appraisal. eBay doesn't
+> share what things really sold for, so a listing that disappears counts as **probably sold** and weighs the most. Your
+> own value always wins. Game data and covers come from [IGDB](https://www.igdb.com) (Twitch); Collectbl keeps only the
+> image ids. (*Collectbl* is a collectible that lost an i somewhere behind the sofa.)
 
 ---
 
@@ -43,39 +43,48 @@
 
 **Home**
 
-- **What your collection is worth**, in one big number that counts up, and how it moved: the change in euros and in %
-  over the range you pick (**1M, 3M, 1Y, 5Y, All**), with a chart that redraws in place. A point is kept every day.
-- **Four numbers**: items (games, consoles, the rest), games **complete in box**, the **gain on what you paid** (only
-  over the items whose price you gave) and the wishlist, with how many are already at or under your alert price.
-- **By platform**: what each console's games and hardware are worth, as bars in the platform's own colour. Tap one for
-  its shelf.
-- **Most valuable**: the top five, with how their price moved in the last 30 days (▲ 12%). Then **Recently added**.
+- **One piece in the light**, in 3D, and the whole page in its colour (read from its cover). Swipe through the collection;
+  the piece turns with your finger. Tap it for a closer look.
+- **What it's all worth**, in digits that roll, and a horizon line behind the piece: how the value moved over **1M, 3M,
+  1Y, 5Y, All**. A point is kept every day.
+- On the computer, the piece's price, listing by listing, sits next to it, and every spine you own stands along the
+  bottom: click one and it takes the light.
 
 **The shelf**
 
-- **Covers in the platform's colour**, with a spine down the side and a badge for how complete each copy is: **LOOSE,
-  BOXED, CIB, SEALED**. Games stand like boxes, handheld cartridges are squarer, consoles lie like their boxes.
-- **Games, consoles, accessories** as tabs with their counts, **a platform filter** (only the ones you have), six
-  orders (value, name, recently added, platform, gain, year), and a **search** from the top bar that looks in names,
-  platforms, editions and where things are kept.
-- **A list view**: the platform, the copy, what you paid, what it's worth and the gain, in columns.
+- **Spines on boards**, one board a platform, each in its cover's colour. The first tap pulls one out (its name and value
+  show above), the second opens it. Typing dims the rest.
+- Or as **covers**, or as a **list** with what you paid, what it's worth and the gain. Games, consoles and accessories,
+  by platform, in six orders. The **wishlist** is one tap away.
 
-**An item**
+**A piece, close up**
 
-- **Your copy is worth / you paid / the gain**, in euros and in %.
-- **The price guide**: loose, complete in box and new/sealed, each with how many listings it's from. Tap one to see its
-  **history** of the last year. "Checked 2 h ago", and a **Check eBay now** button.
-- **What you have**: tap the cartridge (or disc, game card, console), the box, the manual, the inserts, "still
-  sealed", and the value follows at once (loose, boxed, complete in box, sealed).
-- **Your copy**: condition, region, where it is, where you bought it and when, notes. **Edit** opens everything in a
-  dialog; **Remove** asks first.
-- **The listings it's from**, with links to eBay, and the words that were searched. **Other words** fixes the price of
-  a game whose PAL name is different (*Pokémon Amarillo*) or whose title confuses the search.
-- On the wishlist: **your alert price**, how far the listings are from it, and **Got it!**, which moves it to the shelf
-  with what you paid and today's date.
+- **Turn it, open its box**: a cartridge, a disc, a handheld or a console on its own, or its box with the lid that opens,
+  the manual and what's inside. What's missing is a dashed outline.
+- **A price you can understand**: every listing is a dot. Tap one that isn't the same thing, say **Not mine**, and the
+  price moves there and then. The band is where most of them are; **Solid, Fair** or **Thin** says how much to trust it.
+- **Left out automatically**: the copies, lots, empty boxes, other regions and odd prices that don't count, each with its
+  reason, and a button to count one after all.
+- **What you have**: tap the cartridge, the box, the manual, the inserts, "sealed", and the piece and its value follow.
+  It also says what finding the missing parts would add.
+- Your copy's details, **Check eBay now**, and **other search words** for a game sold under another name (*Pokémon Amarillo*).
+
+**Sets**
+
+- Once you have a game of a series Collectbl knows (29 sets: Pokémon, Zelda, Mario, Metroid, Final Fantasy, Crash…), its
+  set shows up: what you have, what's missing, and **what finishing it costs**. Tap a missing one to put it on the wishlist.
+
+**Check**
+
+- Collectbl asks only when it isn't sure: a card a listing, **swiped left (not mine) or right (mine)**, the ones that
+  change a value the most first. It remembers, also when the same thing is listed again.
+- Below, the values worth a second look: no price, few listings, or far from the rest.
 
 **Adding things**
 
+- **A photo of a shelf**: Gemini reads the names, and you get the list to confirm, with the ones you already have unticked.
+- **In a shop**: find what you're holding, slide to what they're asking, and it says *Take it*, *Fair price* or *Leave
+  it*, whether you already have it, and which set it would help finish.
 - **Search the whole IGDB catalog as you type** (only games on the platforms Collectbl knows, the physical ones), with
   skeleton rows while it looks; each result shows **the platforms it came out on**: tap the one you have.
 - **Scan the barcode** with the phone's camera (where the browser can read barcodes) or type its digits: Collectbl looks
@@ -102,15 +111,15 @@
 - **Accounts for the house**: the first account (protected by a setup key) is the admin and can remove accounts.
   Sign-ups can be closed.
 - **Phone and computer**: the same pages, a dock with a big **+** on the phone and a top bar on the computer; adds to
-  the Home Screen like an app. A warm dark look in Bricolage Grotesque, Inter and JetBrains Mono, with **eight colours**
-  (Amber, Mint, Coral, Iris, Sky, Lime, Rose, Ember) in Settings that follow your account to every device.
-- **Works without the keys too**: without IGDB, games are added by name; without eBay, the values you type count.
+  the Home Screen like an app. Funnel Display and Funnel Sans, white on the colour of the piece; **eight
+  colours** in Settings for the pages without one.
+- **Works without the keys too**: without IGDB, games are added by name; without eBay, the values you type count; without
+  Gemini, there are no photos.
 
 **Fluid on purpose**
 
-- Covers **fly between pages**: tap one on the shelf and it becomes the item page's cover (View Transitions).
-- Covers **fade in sharp** over their colour; the value **counts up**; the bars grow; things arrive in a quick cascade.
-  With "reduce motion" on, nothing moves.
+- Pieces **fly between pages** (View Transitions), covers fade in sharp, digits roll, the line redraws, boxes open. With
+  "reduce motion" on, nothing moves.
 - A link to the page you're already on doesn't reload it: it just scrolls back to the top.
 
 ## Screenshots
@@ -121,16 +130,16 @@
 ### On the computer
 <table>
 <tr>
-<td width="50%"><b>The shelf</b><br><img src="docs/images/desktop-collection.png" alt="The shelf: covers in the platforms' colours with LOOSE, CIB and SEALED badges"></td>
-<td width="50%"><b>An item</b><br><img src="docs/images/desktop-item.png" alt="An item: what it's worth, the price guide with its history, the parts and the listings"></td>
+<td width="50%"><b>The shelf</b><br><img src="docs/images/desktop-collection.png" alt="The shelf: spines on boards, one board a platform"></td>
+<td width="50%"><b>A piece, close up</b><br><img src="docs/images/desktop-item.png" alt="A cartridge with its missing box as a dashed outline, and its price as dots"></td>
 </tr>
 <tr>
+<td width="50%"><b>Sets</b><br><img src="docs/images/desktop-sets.png" alt="Sets: what's there, what's missing and what it costs"></td>
+<td width="50%"><b>Check</b><br><img src="docs/images/desktop-check.png" alt="Check: a card with a listing, mine or not mine"></td>
+</tr>
+<tr>
+<td width="50%"><b>In a shop</b><br><img src="docs/images/desktop-shop.png" alt="In a shop: the price they're asking against what it goes for"></td>
 <td width="50%"><b>List view</b><br><img src="docs/images/desktop-list.png" alt="The shelf as a list: platform, copy, paid, worth and gain"></td>
-<td width="50%"><b>Wishlist</b><br><img src="docs/images/desktop-wishlist.png" alt="The wishlist"></td>
-</tr>
-<tr>
-<td width="50%"><b>Adding a game</b><br><img src="docs/images/desktop-add.png" alt="Add: search the catalog, pick the platform, or a console from the grid"></td>
-<td width="50%"><b>The form</b><br><img src="docs/images/desktop-new.png" alt="The item form: platform, region, shelf or wishlist, what's in the box, the details"></td>
 </tr>
 </table>
 
@@ -139,8 +148,8 @@
 <img src="docs/images/desktop-settings.png" alt="Settings: colours, the price guide, the catalog, password and accounts">
 </details>
 
-The pictures use sample data. Without covers, items are drawn in their platform's colour with their name; with IGDB
-they're the real covers.
+The pictures use sample data and made-up covers; with IGDB they're the real ones. Without a cover, a piece has its
+platform's colour and its name.
 
 ## Deploying on the NAS
 
@@ -212,8 +221,11 @@ keys in `.env` (see [the price guide](#the-price-guide-ebay)) and update.
 **Updating** after a push to `main`:
 
 ```bash
-sudo bash /volume1/docker/_scripts/apps/apps.sh atualizar collectbl
+sudo bash /volume1/docker/_scripts/apps/apps.sh atualizar collectbl   # on the NAS
+sudo bash /opt/docker/stacks/atualizar-app.sh collectbl                # on Atlas
 ```
+
+On Atlas the stack has its own compose and `stack.env` in `/opt/docker/stacks/collectbl`: a new setting goes there too.
 
 It pulls, builds on the NAS, redeploys the stack (db-deploy applies any schema change) and cleans old images. If the
 build fails, the running version stays.
@@ -248,15 +260,34 @@ The price guide reads **eBay's Browse API**, which is free with an eBay develope
   French, Italian or Portuguese ("solo cartucho", "CIB", "completo caja y manual", "OVP mit Anleitung", "precintado"…).
   A title that says nothing counts as loose for cartridges and consoles, and as complete for discs and cards (they
   come in their case). A box without the manual doesn't count.
-- The outliers go (anything under a third or over three times the middle, then beyond 1.5× the spread of the middle
-  half), and each price is the **median** of at least two listings. Up to 30 of them are kept and shown on the item.
+- **Every listing it looked at is kept, with what it did with it**: counted, left out (and why), or not sure. An odd price or
+  a "+ something" in the title is *not sure*: it doesn't count until you answer in **Check**. Far off (over four times the
+  middle, or under a quarter), it's left out.
+- **What you say wins**: *Not mine* and *It's the same* stay with the listing, and with the same title listed again.
+- **Probable sales**: when a listing that counted is no longer in the results, eBay is asked about it; if it ended, it was
+  probably sold. For 90 days it weighs three times one that's still for sale, and one nobody bought in 60 days weighs half.
+  Each price is the **weighted median** of at least two listings. It starts as asking prices and gets better as weeks pass.
 - A **boxed** copy without its manual is worth halfway between loose and complete; a copy that's only the box or the
   manual gets no price. Your own value on an item always wins.
 - Every product someone owns or wants is checked **once a day from 05:00** (one call per site; the free limit is
   5,000 a day), when it's added, and when you press **Check eBay now**. Each check is a point of its price history, and
   every collection's value is kept for the day after it.
-- **Asking prices**, not sales: eBay's sold listings aren't in the free API, so the guide usually sits a little over
-  what things sell for. A game whose title in Spain is different gets better prices with **Other words** on its page.
+- eBay's real sales aren't in the free API (they need an approved partner account), so this is an approximation. A game
+  whose title in Spain is different gets better prices with **Other words** on its page.
+- The missing games of your sets are looked up when you open **Sets**, about once a week each.
+
+## Photos of a shelf (Gemini)
+
+Optional: put a [Gemini API key](https://aistudio.google.com/apikey) in `.env` as `COLLECTBL_AI_API_KEY`. The one Kardia
+uses works; on Atlas this copies it (without printing it) into Collectbl's stack:
+
+```bash
+sudo bash /opt/docker/apps/Collectbl/deploy/gemini-from-kardia.sh
+```
+
+Gemini is often overloaded (503): each model in `COLLECTBL_AI_MODELS` is tried twice, then the next one is asked. If all
+are busy, the photo stays on the page and **Try the same photo again** sends it. The photo is made smaller on the phone,
+goes to Google to be read, and isn't kept by Collectbl.
 
 ## The game catalog (IGDB)
 
@@ -292,7 +323,7 @@ Collectbl only asks Discord who you are (the `identify` scope). New accounts thr
 ```
 Collectbl.Database   SQL Server project: tables, stored procedures, and the app login (post-deploy) → dacpac
 Collectbl.Library    shared enums, the platforms, how complete a copy is and what it's worth, ServiceApiResponse
-Collectbl.WebApi     the engine: accounts, the catalog (IGDB), items and products, the price guide (eBay), the daily job
+Collectbl.WebApi     the engine: accounts, the catalog (IGDB), items, sets, deals, photos (Gemini), the price guide (eBay), the daily job
 Collectbl.Sdk        typed client of the WebApi (the Website's only way in)
 Collectbl.Website    the app: ASP.NET Core MVC, Razor views, one stylesheet and one script, a PWA
 Collectbl.UnitTest   the price guide (titles, tiers, medians), values, product keys, platforms, IGDB, typed prices, the SDK contract
@@ -301,7 +332,7 @@ Collectbl.UnitTest   the price guide (titles, tiers, medians), values, product k
 - Every database call is a stored procedure through Dapper; no SQL in C#.
 - The Website never references the WebApi: `Collectbl.Sdk` carries copies of the DTOs, and a test checks they match.
 - The rules that decide a price are plain functions (`PriceEstimator`, `ListingText`, `Copies`) with their own tests;
-  eBay and IGDB are only called from `EbayClient` and `IgdbCatalog`.
+  eBay, IGDB and Gemini are only called from `EbayClient`, `IgdbCatalog` and `GeminiClient`.
 - Builds and checks happen on the NAS (`apps.sh atualizar collectbl`); there is no GitHub Actions workflow.
 - Locally: copy the two `appsettings.Development.json.example` files to `appsettings.Development.json`, point the
   WebApi at a SQL Server, and run both projects (`Collectbl.WebApi` on :5103, `Collectbl.Website` on :5102).
