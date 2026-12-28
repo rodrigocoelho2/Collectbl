@@ -247,29 +247,108 @@ select option, select optgroup { background: var(--sheet); color: #FFFFFF; }
 .pc-art > b { position: absolute; inset: auto 0 0; padding: 26px 12px 12px; font: 700 19px/1.02 var(--display); letter-spacing: -.02em; color: #FFFFFF; background: linear-gradient(180deg, rgba(8, 8, 18, 0), rgba(8, 8, 18, .72)); display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .pc-lid-out::after { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, rgba(255, 255, 255, .3) 0%, rgba(255, 255, 255, .05) 28%, rgba(255, 255, 255, 0) 46%, rgba(0, 0, 0, .16) 100%); }
 
-/* On its own: a cartridge */
-.pc-solo { --w: 152px; --h: 164px; }
-.pc-layer { border-radius: 15px 15px 9px 9px; background: var(--dark); transform: translateZ(calc((var(--z) - 3.5) * 2.5px)); }
-.pc-front, .pc-back { border-radius: 15px 15px 9px 9px; backface-visibility: hidden; }
-.pc-front { background: repeating-linear-gradient(90deg, rgba(0, 0, 0, .2) 0 3px, rgba(255, 255, 255, .14) 3px 7px) 50% 9px / 108px 14px no-repeat, linear-gradient(140deg, var(--pale), var(--pc) 46%, var(--mid)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2); transform: translateZ(9.5px); }
-.pc-back { background: linear-gradient(140deg, var(--pc), var(--dark)); transform: translateZ(-9.5px) rotateY(180deg); }
-.pc-front .pc-art { inset: 31px 14px 18px; border-radius: 8px; box-shadow: 0 0 0 3px var(--dark); }
-.pc-front .pc-art .cover-img { object-position: 50% 22%; }
+/* On its own: a cartridge or a card, in its platform's form. No maker's marks, only the outline, the plastic and the label:
+     --w --h     its size, in the proportions of the real thing      --cut --rad  its outline
+     --t         how thick it is                                     --label      where the label sits (inset)
+     --shell     the plastic (with data-own: the game's own colour)  --mould      what's moulded in the front, over the plastic */
+.pc { --shell: #6E7178; --w0: 152px; --h0: 174px; --t: 20px; --rad: 6% 6% 5% 5%; --cut: none; --label: 30% 12% 15%; --mould: linear-gradient(transparent, transparent); }
+.pc.pc[data-own][data-p] { --shell: color-mix(in srgb, var(--pc) 88%, #55555F); }
+.pc-solo, .pc-inside { --s-dark: color-mix(in srgb, var(--shell) 58%, #06060C); --s-mid: color-mix(in srgb, var(--shell) 80%, #06060C); --s-pale: color-mix(in srgb, var(--shell) 78%, #FFFFFF); }
+.pc-solo { --w: var(--w0); --h: var(--h0); }
+.pc-layer, .pc-front, .pc-back { border-radius: var(--rad); clip-path: var(--cut); }
+.pc-layer { background: var(--s-dark); transform: translateZ(calc((var(--z) / 9 - .5) * var(--t))); }
+.pc-front, .pc-back { backface-visibility: hidden; }
+.pc-front { background: var(--mould), linear-gradient(140deg, var(--s-pale), var(--shell) 46%, var(--s-mid)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14); transform: translateZ(calc(var(--t) / 2 + .4px)); }
+.pc-back { background: linear-gradient(140deg, var(--shell), var(--s-dark)); transform: translateZ(calc(var(--t) / -2 - .4px)) rotateY(180deg); }
+.pc-front .pc-art { inset: var(--label); border-radius: 5px; box-shadow: 0 0 0 2px rgba(0, 0, 0, .28), 0 1px 0 3px rgba(255, 255, 255, .1); }
+.pc-front .pc-art .cover-img { object-position: 50% 24%; }
 .pc-front .pc-art > b { font-size: 14px; padding: 14px 9px 8px; }
 
+/* Nintendo, handheld */
+[data-shape=cart][data-p=gb] { --shell: #A3A5A8; --cut: polygon(0 0, 89% 0, 89% 6.5%, 100% 6.5%, 100% 100%, 0 100%); --rad: 4%; --label: 33% 13% 15%;
+    --mould: linear-gradient(135deg, rgba(0, 0, 0, .34) 50%, transparent 50%) 50% 96% / 12px 12px no-repeat, linear-gradient(rgba(0, 0, 0, .13), rgba(0, 0, 0, .13)) 50% 12% / 72% 13% no-repeat, repeating-linear-gradient(0deg, rgba(0, 0, 0, .16) 0 2px, transparent 2px 7px) 0 9% / 9% 20% no-repeat, repeating-linear-gradient(0deg, rgba(0, 0, 0, .16) 0 2px, transparent 2px 7px) 100% 12% / 9% 18% no-repeat; }
+[data-shape=cart][data-p=gbc] { --shell: #3B3C44; --rad: 16% 16% 5% 5% / 7% 7% 4% 4%; --label: 33% 13% 15%;
+    --mould: radial-gradient(closest-side, rgba(0, 0, 0, .2) 96%, transparent) 50% 11% / 74% 16% no-repeat, linear-gradient(135deg, rgba(0, 0, 0, .34) 50%, transparent 50%) 50% 96% / 12px 12px no-repeat; }
+[data-shape=cart][data-p=gba] { --shell: #4C4D57; --w0: 214px; --h0: 130px; --t: 18px; --cut: polygon(0 5%, 3% 0, 97% 0, 100% 5%, 100% 74%, 96% 78%, 96% 100%, 4% 100%, 4% 78%, 0 74%); --rad: 0; --label: 25% 11% 13%;
+    --mould: linear-gradient(rgba(0, 0, 0, .16), rgba(0, 0, 0, .16)) 50% 8% / 62% 11% no-repeat; }
+[data-shape=cart]:is([data-p=ds], [data-p="3ds"]) { --w0: 172px; --h0: 184px; --t: 10px; --rad: 5% 5% 4% 4%; --label: 9% 9% 22%;
+    --mould: linear-gradient(135deg, rgba(255, 255, 255, .26) 50%, transparent 50%) 50% 92% / 13px 13px no-repeat; }
+[data-shape=cart][data-p=ds] { --shell: #2B2C33; --cut: polygon(0 0, 100% 0, 100% 84%, 95% 88%, 95% 100%, 0 100%); }
+[data-shape=cart][data-p="3ds"] { --shell: #D7DAE0; --cut: polygon(0 0, 94% 0, 94% 4%, 100% 4%, 100% 15%, 94% 18%, 94% 100%, 0 100%); --label: 9% 14% 22% 8%; --mould: linear-gradient(135deg, rgba(0, 0, 0, .22) 50%, transparent 50%) 47% 92% / 13px 13px no-repeat; }
+
+/* Nintendo, home */
+[data-shape=cart]:is([data-p=switch], [data-p=switch2]) { --shell: #24252B; --w0: 142px; --h0: 208px; --t: 11px; --rad: 7% 7% 5% 5% / 5% 5% 3.5% 3.5%; --label: 6% 8% 27%;
+    --mould: linear-gradient(135deg, rgba(255, 255, 255, .24) 50%, transparent 50%) 50% 94% / 13px 13px no-repeat, linear-gradient(rgba(0, 0, 0, .34), rgba(0, 0, 0, .34)) 50% 84% / 84% 3px no-repeat; }
+[data-shape=cart][data-p=switch2] { --shell: #C93239; }
+[data-shape=cart][data-p=n64] { --shell: #74777E; --w0: 238px; --h0: 154px; --t: 38px; --rad: 19% 19% 3% 3% / 34% 34% 5% 5%; --cut: polygon(0 0, 100% 0, 100% 88%, 94% 88%, 94% 100%, 6% 100%, 6% 88%, 0 88%); --label: 12% 21% 27%;
+    --mould: linear-gradient(90deg, transparent 13%, rgba(0, 0, 0, .3) 13% 13.8%, rgba(255, 255, 255, .12) 13.8% 14.6%, transparent 14.6% 85.4%, rgba(255, 255, 255, .12) 85.4% 86.2%, rgba(0, 0, 0, .3) 86.2% 87%, transparent 87%), linear-gradient(rgba(0, 0, 0, .22), rgba(0, 0, 0, .22)) 50% 88% / 58% 4px no-repeat; }
+[data-shape=cart][data-p=snes] { --shell: #B9BAC2; --w0: 236px; --h0: 156px; --t: 32px; --rad: 11% 11% 3% 3% / 17% 17% 5% 5%; --label: 13% 17% 36%;
+    --mould: linear-gradient(rgba(0, 0, 0, .15), rgba(0, 0, 0, .15)) 50% 100% / 66% 24% no-repeat, repeating-linear-gradient(90deg, rgba(0, 0, 0, .15) 0 2px, transparent 2px 7px) 4% 40% / 9% 46% no-repeat, repeating-linear-gradient(90deg, rgba(0, 0, 0, .15) 0 2px, transparent 2px 7px) 96% 40% / 9% 46% no-repeat; }
+[data-shape=cart][data-p=nes] { --shell: #9A9CA2; --w0: 184px; --h0: 206px; --t: 26px; --rad: 3%; --label: 6% 9% 30% 34%;
+    --mould: repeating-linear-gradient(0deg, rgba(0, 0, 0, .22) 0 3px, transparent 3px 11px) 8% 9% / 20% 62% no-repeat, linear-gradient(135deg, rgba(0, 0, 0, .3) 50%, transparent 50%) 50% 92% / 20px 20px no-repeat, linear-gradient(rgba(0, 0, 0, .2), rgba(0, 0, 0, .2)) 50% 77% / 100% 3px no-repeat; }
+
+/* Sega and Atari */
+[data-shape=cart][data-p=md] { --shell: #26272C; --w0: 236px; --h0: 150px; --t: 34px; --rad: 50% 50% 4% 4% / 20% 20% 6% 6%; --label: 17% 12% 27%; --mould: linear-gradient(rgba(255, 255, 255, .1), rgba(255, 255, 255, .1)) 50% 84% / 88% 3px no-repeat; }
+[data-shape=cart][data-p=ms] { --shell: #2A2B30; --w0: 224px; --h0: 154px; --t: 30px; --rad: 4% 4% 3% 3%; --label: 11% 24% 24%;
+    --mould: repeating-linear-gradient(0deg, rgba(255, 255, 255, .1) 0 2px, transparent 2px 9px) 5% 26% / 13% 52% no-repeat, repeating-linear-gradient(0deg, rgba(255, 255, 255, .1) 0 2px, transparent 2px 9px) 95% 26% / 13% 52% no-repeat; }
+[data-shape=cart][data-p=gg] { --shell: #2C2D33; --w0: 184px; --h0: 168px; --rad: 10% 10% 4% 4%; --label: 20% 12% 18%; --mould: linear-gradient(rgba(255, 255, 255, .1), rgba(255, 255, 255, .1)) 50% 9% / 56% 6% no-repeat; }
+[data-shape=cart][data-p=a2600] { --shell: #2E2A28; --w0: 174px; --h0: 208px; --t: 32px; --rad: 3%; --label: 8% 9% 18%; --mould: repeating-linear-gradient(90deg, rgba(255, 255, 255, .1) 0 2px, transparent 2px 8px) 50% 96% / 82% 8% no-repeat; }
+/* The Vita's card */
+[data-shape=cart][data-p=vita] { --shell: #22242B; --w0: 146px; --h0: 196px; --t: 10px; --rad: 7% / 5%; --cut: polygon(14% 0, 100% 0, 100% 100%, 0 100%, 0 10%); --label: 13% 9% 24%; --mould: linear-gradient(rgba(255, 255, 255, .16), rgba(255, 255, 255, .16)) 50% 90% / 46% 3px no-repeat; }
+
 /* A disc */
-[data-shape=disc] .pc-solo { --w: 208px; --h: 208px; }
-[data-shape=disc] .pc-layer { border-radius: 50%; background: #C9CEDA; transform: translateZ(calc((var(--z) - 3.5) * .5px)); }
-[data-shape=disc] :is(.pc-front, .pc-back) { border-radius: 50%; }
-[data-shape=disc] .pc-front { transform: translateZ(2px); background: #DDE1EA; }
-[data-shape=disc] .pc-back { transform: translateZ(-2px) rotateY(180deg); background: conic-gradient(from 20deg, #DCE1E8, #F6D9A6, #B8EEDD, #C3C6FF, #FFD0E4, #DCE1E8 50%, #E9ECF1 65%, #A9E6FF, #E0C7FF, #DCE1E8); }
-[data-shape=disc] .pc-front .pc-art { inset: 5px; border-radius: 50%; box-shadow: none; }
+[data-shape=disc] { --w0: 212px; --h0: 212px; --t: 4px; --rad: 50%; --label: 5px; --shell: #C9CEDA;
+    --under: conic-gradient(from 20deg, #DCE1E8, #F6D9A6, #B8EEDD, #C3C6FF, #FFD0E4, #DCE1E8 50%, #E9ECF1 65%, #A9E6FF, #E0C7FF, #DCE1E8); }
+[data-shape=disc] .pc-layer { background: #C9CEDA; }
+[data-shape=disc] .pc-front { background: #DDE1EA; }
+[data-shape=disc] .pc-back { background: radial-gradient(circle, #14141E 0 6.5%, rgba(255, 255, 255, .6) 7% 17%, transparent 17.5%), var(--under); }
+[data-shape=disc] .pc-front .pc-art { border-radius: 50%; box-shadow: none; }
 [data-shape=disc] .pc-front .pc-art > b { text-align: center; padding: 20px 46px 26px; }
 [data-shape=disc] .pc-front::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, #14141E 0 6.5%, #C9CEDA 7% 8%, rgba(255, 255, 255, .55) 8.5% 17%, transparent 17.5%), linear-gradient(120deg, transparent 32%, rgba(255, 255, 255, .34) 46%, transparent 58%); }
+/* The GameCube's small one, the first PlayStation's black underside, the PS2's blue one, and the PSP's disc in its shell */
+[data-shape=disc][data-p=gc] { --w0: 158px; --h0: 158px; }
+[data-shape=disc][data-p=ps1] { --under: conic-gradient(from 20deg, #15151C, #2B2342, #16202E, #15151C 40%, #2A2030, #14202A, #15151C); }
+[data-shape=disc][data-p=ps2] { --under: conic-gradient(from 20deg, #3A4FA8, #6E8BE0, #5A3FA0, #3A4FA8 45%, #7FA6EC, #4A3C98, #3A4FA8); }
+[data-shape=disc][data-p=psp] { --w0: 154px; --h0: 152px; --t: 13px; --rad: 14% 14% 50% 50% / 12% 12% 42% 42%; --shell: #E4E6EB; }
+[data-shape=disc][data-p=psp] .pc-layer { background: #A9ADB8; }
+[data-shape=disc][data-p=psp] .pc-front { background: linear-gradient(140deg, #F6F7F9, #D3D6DE); }
+[data-shape=disc][data-p=psp] .pc-front .pc-art { inset: 7% 8% 9%; box-shadow: 0 0 0 3px rgba(0, 0, 0, .2); }
+[data-shape=disc][data-p=psp] .pc-front::after { inset: 7% 8% 9%; }
+[data-shape=disc][data-p=psp] .pc-front .pc-art > b { padding: 14px 26px 18px; font-size: 12px; }
+[data-shape=disc][data-p=psp] .pc-back { background: radial-gradient(ellipse 13% 24% at 50% 62%, #8FA0B8 96%, transparent), linear-gradient(140deg, #ECEEF2, #C6CAD3); }
+
+/* What each platform's games came in: --W --H --D its size, --case the plastic (cardboard has none: the print goes to the
+   edge), --rim how much of it shows around the print, --band the strip along the top. */
+.pc { --case: var(--pc); --rim: 0px; --band: 0px; --band-bg: #1B1C22; --band-ink: #FFFFFF; --round: 3px; }
+.pc:is([data-shape=cart], [data-shape=disc]):is([data-p=gb], [data-p=gbc], [data-p=gba], [data-p=gg]) { --W: 214px; --H: 214px; --D: 40px; }
+.pc:is([data-shape=cart], [data-shape=disc]):is([data-p=n64], [data-p=snes]) { --W: 256px; --H: 184px; --D: 44px; }
+.pc:is([data-shape=cart], [data-shape=disc]):is([data-p=nes], [data-p=a2600]) { --W: 186px; --H: 258px; --D: 34px; }
+.pc:is([data-shape=cart], [data-shape=disc]):is([data-p=md], [data-p=ms]) { --W: 190px; --H: 262px; --D: 38px; --case: #24252B; --rim: 5px; --round: 5px; }
+.pc:is([data-shape=cart], [data-shape=disc]):is([data-p=ps1], [data-p=dc]) { --W: 238px; --H: 212px; --D: 18px; --case: #23242B; --rim: 4px; }
+.pc:is([data-shape=cart], [data-shape=disc])[data-p=dc] { --case: #2F62A8; }
+.pc:is([data-shape=cart], [data-shape=disc])[data-p=saturn] { --W: 222px; --H: 236px; --D: 30px; --case: #22232A; --rim: 5px; }
+.pc:is([data-shape=cart], [data-shape=disc]):is([data-p=ps2], [data-p=xbox], [data-p=x360], [data-p=gc], [data-p=wii], [data-p=wiiu], [data-p=pc]) { --W: 188px; --H: 264px; --D: 26px; --case: #1E1F25; --rim: 5px; --round: 6px; }
+.pc:is([data-shape=cart], [data-shape=disc])[data-p=xbox] { --case: #3C7A2E; }
+.pc:is([data-shape=cart], [data-shape=disc])[data-p=x360] { --case: #8DB83F; --band: 22px; --band-bg: #EEF0EC; --band-ink: #4E7A1E; }
+.pc:is([data-shape=cart], [data-shape=disc])[data-p=wii] { --case: #ECEEF1; }
+.pc:is([data-shape=cart], [data-shape=disc])[data-p=wiiu] { --case: #2E9CCB; --band: 20px; --band-bg: #2E9CCB; }
+.pc:is([data-shape=cart], [data-shape=disc]):is([data-p=ps3], [data-p=ps4], [data-p=ps5], [data-p=xone], [data-p=xsx]) { --W: 200px; --H: 254px; --D: 24px; --rim: 5px; --round: 9px; --band: 24px; }
+.pc:is([data-shape=cart], [data-shape=disc])[data-p=ps3] { --case: #C9D3DE; --band-bg: #17181D; }
+.pc:is([data-shape=cart], [data-shape=disc])[data-p=ps4] { --case: #2563BE; --band-bg: #1D55AB; }
+.pc:is([data-shape=cart], [data-shape=disc])[data-p=ps5] { --case: #3474D4; --band-bg: #F2F4F7; --band-ink: #17181D; }
+.pc:is([data-shape=cart], [data-shape=disc])[data-p=xone] { --case: #3D8B3D; --band-bg: #3D8B3D; }
+.pc:is([data-shape=cart], [data-shape=disc])[data-p=xsx] { --case: #3E9440; --band-bg: #17181D; }
+.pc:is([data-shape=cart], [data-shape=disc])[data-p=psp] { --W: 162px; --H: 270px; --D: 24px; --case: #C5CDD8; --rim: 5px; --round: 6px; --band: 20px; --band-bg: #17181D; }
+.pc:is([data-shape=cart], [data-shape=disc])[data-p=vita] { --W: 194px; --H: 250px; --D: 20px; --case: #2C74D0; --rim: 6px; --round: 9px; --band: 22px; --band-bg: #2360B4; }
+.pc:is([data-shape=cart], [data-shape=disc]):is([data-p=switch], [data-p=switch2]) { --W: 166px; --H: 268px; --D: 18px; --case: #D5D9DF; --rim: 5px; --round: 6px; }
+.pc:is([data-shape=cart], [data-shape=disc])[data-p=switch2] { --case: #D8393F; --band: 20px; --band-bg: #D8393F; }
+.pc:is([data-shape=cart], [data-shape=disc]):is([data-p=ds], [data-p="3ds"]) { --W: 214px; --H: 234px; --D: 30px; --case: #26272D; --rim: 6px; --round: 6px; }
+.pc:is([data-shape=cart], [data-shape=disc])[data-p="3ds"] { --case: #E8EAED; --D: 24px; }
 
 /* A handheld: a slab with a screen */
+.pc:is([data-shape=handheld], [data-shape=home], [data-shape=thing]) { --shell: var(--pc); }
 [data-shape=handheld] .pc-solo { --w: 146px; --h: 232px; }
-[data-shape=handheld] .pc-layer { border-radius: 16px 16px 30px 16px; transform: translateZ(calc((var(--z) - 3.5) * 3.4px)); }
+[data-shape=handheld] .pc-layer { border-radius: 16px 16px 30px 16px; transform: translateZ(calc((var(--z) - 4.5) * 2.7px)); }
 [data-shape=handheld] .pc-front, [data-shape=handheld] .pc-back { border-radius: 16px 16px 30px 16px; }
 [data-shape=handheld] .pc-back { border-radius: 16px 16px 16px 30px; transform: translateZ(-12.5px) rotateY(180deg); }
 [data-shape=handheld] .pc-front { transform: translateZ(12.5px); background: radial-gradient(circle at 74% 72%, var(--dark) 0 11px, transparent 12px), radial-gradient(circle at 26% 74%, var(--dark) 0 17px, transparent 18px), linear-gradient(140deg, var(--pale), var(--pc) 46%, var(--mid)); }
@@ -277,7 +356,7 @@ select option, select optgroup { background: var(--sheet); color: #FFFFFF; }
 
 /* A console for the TV: a low box, its lid towards you */
 [data-shape=home] .pc-solo { --w: 236px; --h: 150px; transform: rotateX(14deg); }
-[data-shape=home] .pc-layer { border-radius: 14px; transform: translateZ(calc((var(--z) - 3.5) * 6px)); }
+[data-shape=home] .pc-layer { border-radius: 14px; transform: translateZ(calc((var(--z) - 4.5) * 4.7px)); }
 [data-shape=home] .pc-front, [data-shape=home] .pc-back { border-radius: 14px; }
 [data-shape=home] .pc-back { transform: translateZ(-21.5px) rotateY(180deg); }
 [data-shape=home] .pc-front { transform: translateZ(21.5px); background: linear-gradient(140deg, var(--pale), var(--pc) 46%, var(--mid)); }
@@ -292,38 +371,49 @@ select option, select optgroup { background: var(--sheet); color: #FFFFFF; }
 .pc[data-box] .pc-pack { display: block; }
 .pc[data-box] .pc-solo { display: none; }
 .pc:not([data-item]):not([data-box]) .pc-solo { opacity: .25; }
-.f-back { --w: var(--W); --h: var(--H); border-radius: 3px; background: var(--dark); transform: translateZ(calc(var(--D) / -2)); }
+.pc-pack { --c-dark: color-mix(in srgb, var(--case) 62%, #06060C); --c-mid: color-mix(in srgb, var(--case) 84%, #06060C); --c-pale: color-mix(in srgb, var(--case) 80%, #FFFFFF); }
+.f-back { --w: var(--W); --h: var(--H); border-radius: var(--round); background: var(--c-dark); transform: translateZ(calc(var(--D) / -2)); }
 .f-left, .f-right { --w: var(--D); --h: var(--H); }
-.f-left { background: linear-gradient(90deg, var(--dark), var(--mid)); transform: rotateY(-90deg) translateZ(calc(var(--W) / 2)); }
+.f-left { background: linear-gradient(90deg, var(--c-dark), var(--c-mid)); transform: rotateY(-90deg) translateZ(calc(var(--W) / 2)); }
 .f-left b { position: absolute; inset: 14px 0; writing-mode: vertical-rl; display: flex; align-items: center; justify-content: flex-start; font: 700 13px/1 var(--display); color: #FFFFFF; white-space: nowrap; overflow: hidden; }
-.f-right { background: color-mix(in srgb, var(--pc) 50%, #0A0A14); transform: rotateY(90deg) translateZ(calc(var(--W) / 2)); }
+.f-right { background: var(--c-dark); transform: rotateY(90deg) translateZ(calc(var(--W) / 2)); }
 .f-top, .f-bottom { --w: var(--W); --h: var(--D); }
-.f-top { background: var(--pale); transform: rotateX(90deg) translateZ(calc(var(--H) / 2)); }
-.f-bottom { background: var(--dark); transform: rotateX(-90deg) translateZ(calc(var(--H) / 2)); }
-.pc-tray { --w: calc(var(--W) - 6px); --h: calc(var(--H) - 6px); background: color-mix(in srgb, var(--pc) 28%, #0A0A14); box-shadow: inset 0 6px 22px rgba(0, 0, 0, .5); transform: translateZ(calc(var(--D) / 2 - 8px)); }
-.pc-manual { --w: 100px; --h: 140px; border-radius: 4px; background: #F6F4EE; transform: translate3d(22px, 0, calc(var(--D) / 2 - 6px)); transition: transform .9s var(--pop), opacity .3s ease; }
+.f-top { background: var(--c-pale); transform: rotateX(90deg) translateZ(calc(var(--H) / 2)); }
+.f-bottom { background: var(--c-dark); transform: rotateX(-90deg) translateZ(calc(var(--H) / 2)); }
+.pc-tray { --w: calc(var(--W) - 6px); --h: calc(var(--H) - 6px); border-radius: var(--round); background: color-mix(in srgb, var(--case) 34%, #0A0A14); box-shadow: inset 0 6px 22px rgba(0, 0, 0, .5); transform: translateZ(calc(var(--D) / 2 - 8px)); }
+.pc-manual { --w: calc(var(--W) * .52); --h: calc(var(--H) * .54); border-radius: 4px; background: #F6F4EE; transform: translate3d(22px, 0, calc(var(--D) / 2 - 6px)); transition: transform .9s var(--pop), opacity .3s ease; }
 .pc-manual i { inset: 9px 9px 46%; border-radius: 3px; background: linear-gradient(150deg, var(--pale), var(--pc)); box-shadow: 0 74px 0 -34px rgba(20, 20, 30, .3); }
 .pc:not([data-manual]) .pc-manual { background: rgba(255, 255, 255, .06); outline: 1.5px dashed rgba(255, 255, 255, .7); }
 .pc:not([data-manual]) .pc-manual i { display: none; }
-.pc-inside { --w: 78px; --h: 86px; border-radius: 9px 9px 5px 5px; background: linear-gradient(140deg, var(--pale), var(--mid)); transform: translate3d(-34px, 8px, calc(var(--D) / 2 - 5px)); transition: transform .9s var(--pop); }
-.pc-inside i { inset: 16px 8px 10px; border-radius: 5px; background: linear-gradient(150deg, var(--pc), var(--dark)); }
-[data-shape=disc] .pc-inside { --w: 124px; --h: 124px; border-radius: 50%; background: radial-gradient(circle, #14141E 0 7%, #C9CEDA 7.5% 9%, rgba(255, 255, 255, .8) 9% 18%, transparent 18.5%), conic-gradient(from 20deg, #DCE1E8, #F6D9A6, #B8EEDD, #C3C6FF, #FFD0E4, #DCE1E8 50%, #A9E6FF, #DCE1E8); }
-[data-shape=disc] .pc-inside i { display: none; }
+.pc-inside { --w: calc(var(--w0) * .52); --h: calc(var(--h0) * .52); border-radius: var(--rad); clip-path: var(--cut); background: linear-gradient(140deg, var(--s-pale), var(--shell) 46%, var(--s-mid)); transform: translate3d(-34px, 8px, calc(var(--D) / 2 - 5px)); transition: transform .9s var(--pop); }
+.pc-inside i { inset: var(--label); border-radius: 3px; background: linear-gradient(150deg, var(--pale), var(--pc) 50%, var(--dark)); }
+[data-shape=disc] .pc-inside i { inset: 3px; border-radius: 50%; }
+[data-shape=disc] .pc-inside::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, #14141E 0 7%, #C9CEDA 7.5% 9%, rgba(255, 255, 255, .7) 9% 18%, transparent 18.5%); }
+.pc:is([data-shape=handheld], [data-shape=home], [data-shape=thing]) .pc-inside { --w: 104px; --h: 78px; border-radius: 12px; clip-path: none; }
 .pc:not([data-item]) .pc-inside { background: rgba(255, 255, 255, .06); outline: 1.5px dashed rgba(255, 255, 255, .7); }
 .pc:not([data-item]) .pc-inside i { display: none; }
 .pc-lid { --w: var(--W); --h: var(--H); transform-style: preserve-3d; transform-origin: left center; transform: translateZ(calc(var(--D) / 2)); transition: transform .9s var(--pop); }
-.pc-lid-out, .pc-lid-in { inset: 0; border-radius: 3px; backface-visibility: hidden; }
-.pc-lid-in { background: linear-gradient(90deg, var(--dark), var(--mid)); transform: rotateY(180deg); }
+.pc-lid-out, .pc-lid-in { inset: 0; border-radius: var(--round); backface-visibility: hidden; }
+.pc-lid-out { background: linear-gradient(120deg, var(--c-pale), var(--case) 60%, var(--c-mid)); overflow: hidden; }
+.pc-lid-out .pc-art { inset: calc(var(--rim) + var(--band)) var(--rim) var(--rim); border-radius: max(0px, calc(var(--round) - 4px)); }
+.pc-band { position: absolute; display: flex; align-items: center; left: var(--rim); right: var(--rim); top: var(--rim); height: var(--band); padding: 0 9px; overflow: hidden; background: var(--band-bg); color: var(--band-ink); font: 700 13px/1 var(--display); letter-spacing: -.01em; border-radius: max(0px, calc(var(--round) - 4px)) max(0px, calc(var(--round) - 4px)) 0 0; }
+.pc-lid-out .cover-img { object-position: 50% 12%; }
+.pc-lid-out .cover-img.whole { object-fit: contain; object-position: 50% 50%; }
+.pc-art:has(> .whole) > b { display: none; }
+.pc-lid-in { background: linear-gradient(90deg, var(--c-dark), var(--c-mid)); transform: rotateY(180deg); }
 .pc[data-open] .pc-lid { transform: translateZ(calc(var(--D) / 2)) rotateY(-128deg); }
 .pc[data-open] .pc-manual { transform: translate3d(46px, -34px, 82px) rotateZ(9deg); transition-delay: .2s; }
 .pc[data-open] .pc-inside { transform: translate3d(-24px, 40px, 122px) rotateZ(-7deg); transition-delay: .3s; }
+/* A wide box opens further back, so its lid stays on the page. */
+.pc:is([data-p=n64], [data-p=snes])[data-open] { scale: calc(var(--s, 1) * .86); }
 .pc[data-sealed] .pc-lid-out::before { content: ""; position: absolute; z-index: 1; inset: 0; background: repeating-linear-gradient(112deg, transparent 0 34px, rgba(255, 255, 255, .26) 36px 39px, transparent 43px 88px); }
 
 /* The box it came in, when it isn't there: a dashed outline */
 .pc-ghost { display: none; }
 .pc[data-ghost]:not([data-box]) .pc-ghost { display: block; }
-.pc-ghost i { --gw: 200px; --gh: 262px; --gd: 46px; border: 1.5px dashed rgba(255, 255, 255, .6); background: rgba(255, 255, 255, .04); border-radius: 4px; }
+.pc-ghost i { --gw: calc(var(--W) + 12px); --gh: calc(var(--H) + 6px); --gd: calc(max(var(--D), var(--t)) + 12px); border: 1.5px dashed rgba(255, 255, 255, .6); background: rgba(255, 255, 255, .04); border-radius: 4px; }
 [data-shape=home] .pc-ghost i { --gw: 262px; --gh: 190px; --gd: 74px; }
+[data-shape=handheld] .pc-ghost i { --gw: 200px; --gh: 262px; --gd: 46px; }
 .pc-ghost i:nth-child(-n+2) { --w: var(--gw); --h: var(--gh); }
 .pc-ghost i:nth-child(n+3) { --w: var(--gd); --h: var(--gh); }
 .pc-ghost i:nth-child(1) { transform: translateZ(calc(var(--gd) / 2)); }

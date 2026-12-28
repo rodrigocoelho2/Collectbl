@@ -17,6 +17,11 @@ internal static class ItemRules
     /// <summary>The highest price accepted (paid, value, alert).</summary>
     public const decimal MaxPrice = 99_999m;
 
+    // Check asks about a listing only when it moves the value by this much, and by this share of it; and only so many an item.
+    private const decimal MinChange = 3m;
+    private const decimal MinChangeShare = 0.05m;
+    private const int MaxPerItem = 2;
+
     /// <summary>How long a product's key can be.</summary>
     private const int KeyLength = 200;
 
@@ -170,7 +175,7 @@ internal static class ItemRules
 
     /// <summary>
     /// What Check asks: the listings the guide isn't sure of and what each would do to the value of the copy, the
-    /// biggest change first. A listing about another condition than the copy's changes nothing and isn't asked.
+    /// biggest change first. One that would hardly move the value (or is about another condition than the copy's) isn't asked.
     /// </summary>
     /// <param name="items">The items owned and wanted.</param>
     /// <param name="listings">The listings of the products with something to ask.</param>
@@ -195,9 +200,9 @@ internal static class ItemRules
             foreach (var listing in product.Where(static l => l.State == (byte)ListingState.Unsure && l.Verdict == 0 && l.GoneAt is null))
             {
                 var after = Value(listing);
-                if (after is null || after == before)
+                if (after is null || Math.Abs(after.Value - (before ?? 0m)) < Math.Max(MinChange, (before ?? 0m) * MinChangeShare))
                 {
-                    continue;
+                    continue;   // whatever the answer, the value stays about the same: not worth asking
                 }
 
                 questions.Add((new QuestionDTO
@@ -216,7 +221,11 @@ internal static class ItemRules
             }
         }
 
-        return [.. questions.OrderByDescending(static q => q.Change).Select(static q => q.Question)];
+        return [.. questions
+            .GroupBy(static q => q.Question.ItemId)
+            .SelectMany(static g => g.OrderByDescending(static q => q.Change).Take(MaxPerItem))
+            .OrderByDescending(static q => q.Change)
+            .Select(static q => q.Question)];
     }
 
     /// <summary>

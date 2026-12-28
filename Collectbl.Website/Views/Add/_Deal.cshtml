@@ -14,7 +14,7 @@
         + (query.Igdb is { } id ? $"&igdb={id}" : string.Empty) + (Model.CoverImageId is { } c ? $"&cover={c}" : string.Empty) + (query.Year is { } y ? $"&year={y}" : string.Empty);
 }
 <div class="deal" data-deal data-colour="@platform.Colour" data-cover="@Model.CoverImageId" data-link="@link">
-    <div class="deal-piece" data-stage><i class="pc-shadow"></i><div class="pc-float"><partial name="_Piece" model="new PieceView(PieceView.ShapeOf(kind, platform), kind == ItemKind.Console ? platform.Short : Model.Name, platform.Colour, Model.CoverImageId) { HasBox = start?.Tier != PriceTier.Loose, HasManual = true, Eager = true }" /></div></div>
+    <div class="deal-piece" data-stage><i class="pc-shadow"></i><div class="pc-float"><partial name="_Piece" model="PieceView.Of(kind, platform, Model.Name, Model.CoverImageId) with { HasBox = start?.Tier != PriceTier.Loose, HasManual = true, Eager = true }" /></div></div>
     <div class="deal-main">
         <h2>@Model.Name</h2>
         <p class="soft">@platform.Name.

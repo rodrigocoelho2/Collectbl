@@ -31,7 +31,7 @@
                     <p class="ask-from">Found on eBay</p>
                     <h2>@ask.Listing.Title</h2>
                     <b class="ask-price">@Fmt.Euro(ask.Listing.Price)</b>
-                    <div class="ask-piece"><partial name="_Piece" model="new PieceView(PieceView.ShapeOf(ask.Kind, p), ask.Kind == ItemKind.Console ? p.Short : ask.Name, p.Colour, ask.CoverImageId) { HasBox = ask.Completeness != Completeness.Loose, HasManual = true, Eager = n == 0 }" /></div>
+                    <div class="ask-piece"><partial name="_Piece" model="PieceView.Of(ask.Kind, p, ask.Name, ask.CoverImageId) with { HasBox = ask.Completeness != Completeness.Loose, HasManual = true, Eager = n == 0 }" /></div>
                     <p>@(ask.Listing.Reason ?? "It may not be the same"). @if (ask.Listing.Url is { } url) { <a href="@url" target="_blank" rel="noopener noreferrer">See it</a> }</p>
                 </article>
             }

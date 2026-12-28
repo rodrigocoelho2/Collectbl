@@ -244,4 +244,28 @@ public sealed class PriceEstimatorTests
         var estimate = PriceEstimator.Estimate(Yellow, [L("Pokemon Yellow Game Boy", 30m), L("Pokemon Yellow Game Boy + Pokemon Red!", 40m)], "EUR", known);
         Assert.Equal(35m, estimate.Loose);
     }
+
+    [Theory]
+    [InlineData(ItemKind.Console, "disc", "Sony PlayStation 5 Slim Disc Edition 1TB", 1000, PriceTier.Sealed)]
+    [InlineData(ItemKind.Console, "disc", "Sony PlayStation 5 Slim Disc Edition 1TB", 3000, PriceTier.Loose)]
+    [InlineData(ItemKind.Game, "disc", "Dark Souls III PS4", 1000, PriceTier.Sealed)]
+    [InlineData(ItemKind.Game, "disc", "Dark Souls III PS4", 3000, PriceTier.Complete)]
+    public void TierOf_NewIsItsOwnPrice(ItemKind kind, string media, string title, int condition, PriceTier expected) =>
+        Assert.Equal(expected, PriceEstimator.TierOf(kind, media, ListingText.Normalize(title), condition));
+
+    [Fact]
+    public void TierOf_ANewCartridgeWithoutItsBoxDoesntCount() =>
+        Assert.Null(PriceEstimator.TierOf(ItemKind.Game, "cartridge", ListingText.Normalize("Pokemon Emerald GBA"), 1000));
+
+    [Theory]
+    [InlineData("Consola Nintendo Switch 2 V2", true)]
+    [InlineData("Nintendo Switch 2 The Legend of Zelda 40 Aniversario", false)]
+    [InlineData("Nintendo Switch 2 Super Mario Jamboree", false)]
+    [InlineData("Nintendo Switch 2 Joy-Con L/R", false)]
+    [InlineData("PREORDER Console Switch 2", false)]
+    public void Fits_APlainConsoleIsNotASpecialEdition(string title, bool expected)
+    {
+        var switch2 = new PricedProduct(ItemKind.Console, "switch2", Region.Pal, "Nintendo Switch 2", null, "Nintendo Switch 2");
+        Assert.Equal(expected, PriceEstimator.Fits(switch2, ListingText.Normalize(title)));
+    }
 }

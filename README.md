@@ -59,8 +59,9 @@
 
 **A piece, close up**
 
-- **Turn it, open its box**: a cartridge, a disc, a handheld or a console on its own, or its box with the lid that opens,
-  the manual and what's inside. What's missing is a dashed outline.
+- **Turn it, open its box**: every platform has its own form. A Game Boy cartridge has its notch, the N64's its round
+  shoulders, a Switch card is small and tall, a PSP disc sits in its shell; and the boxes too, from the N64's wide cardboard
+  to a PS3 case, with a lid that opens, the manual and what's inside. What's missing is a dashed outline.
 - **A price you can understand**: every listing is a dot. Tap one that isn't the same thing, say **Not mine**, and the
   price moves there and then. The band is where most of them are; **Solid, Fair** or **Thin** says how much to trust it.
 - **Left out automatically**: the copies, lots, empty boxes, other regions and odd prices that don't count, each with its
@@ -77,7 +78,7 @@
 **Check**
 
 - Collectbl asks only when it isn't sure: a card a listing, **swiped left (not mine) or right (mine)**, the ones that
-  change a value the most first. It remembers, also when the same thing is listed again.
+  change a value the most first (one that would hardly move it isn't asked). It remembers, also when the same thing is listed again.
 - Below, the values worth a second look: no price, few listings, or far from the rest.
 
 **Adding things**
@@ -259,7 +260,8 @@ The price guide reads **eBay's Browse API**, which is free with an eBay develope
 - Each listing counts for **loose, complete in box or sealed** by what its title says, in Spanish, English, German,
   French, Italian or Portuguese ("solo cartucho", "CIB", "completo caja y manual", "OVP mit Anleitung", "precintado"…).
   A title that says nothing counts as loose for cartridges and consoles, and as complete for discs and cards (they
-  come in their case). A box without the manual doesn't count.
+  come in their case). A box without the manual doesn't count. Anything sold as **new** counts for the
+  sealed price only, so new consoles don't raise the price of a used one.
 - **Every listing it looked at is kept, with what it did with it**: counted, left out (and why), or not sure. An odd price or
   a "+ something" in the title is *not sure*: it doesn't count until you answer in **Check**. Far off (over four times the
   middle, or under a quarter), it's left out.

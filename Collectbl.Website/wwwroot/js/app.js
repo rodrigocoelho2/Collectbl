@@ -35,7 +35,19 @@
 
     /* ---------- Blur-up: the cover fades in sharp once it has loaded; a missing one leaves the name on its colour ---------- */
     const SHARP = 'img.cover-img';
-    const loaded = img => img.classList.add('is-loaded');
+    const loaded = img => {
+        // A box's front whose picture has another shape (a tall cover on a wide box) shows the whole
+        // picture, over a darker one that fills the sides.
+        const front = img.closest('.pc-lid-out');
+        if (front && img.naturalWidth) {
+            const css = getComputedStyle(front), size = name => parseFloat(css.getPropertyValue(name)) || 1;
+            const k = (img.naturalWidth / img.naturalHeight) / (size('--W') / (size('--H') - size('--band')));
+const whole = k < .72 || k > 1.38;
+            img.classList.toggle('whole', whole);
+            if (whole) img.parentElement.style.background = `linear-gradient(rgba(8, 8, 18, .5), rgba(8, 8, 18, .5)), url("${img.currentSrc || img.src}") center / cover`;
+        }
+        img.classList.add('is-loaded');
+    };
     const failed = img => img.remove();
     $$(SHARP).forEach(img => { if (img.complete) { img.naturalWidth > 0 ? loaded(img) : failed(img); } });
     document.addEventListener('load', e => { if (e.target.matches && e.target.matches(SHARP)) loaded(e.target); }, true);
@@ -268,7 +280,9 @@
     /* ---------- Home: the pieces in a ring, each with its own place, so a swipe carries on from the finger ---------- */
     const studio = $('[data-studio]');
     if (studio) {
-        const all = readPoints(studio);
+        // The days before the first price say nothing about the value: the line starts with it.
+        let all = readPoints(studio);
+        all = all.slice(Math.max(0, all.findIndex(p => p.v > 0)));
         const ring = $('[data-ring]', studio);
         const items = $$('[data-ring-item]', ring);
         const side = $('[data-side]', studio);

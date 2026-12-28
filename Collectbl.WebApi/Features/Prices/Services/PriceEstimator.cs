@@ -101,6 +101,9 @@ internal static class PriceEstimator
     /// <summary>The most listings kept to show on the item page.</summary>
     public const int MaxShown = 30;
 
+    // eBay's condition "New": never opened.
+    private const int NewCondition = 1000;
+
     /// <summary>A listing that went weighs this much, against <see cref="AskingWeight"/> for one still for sale.</summary>
     internal const int SoldWeight = 6;
 
@@ -139,7 +142,7 @@ internal static class PriceEstimator
         ("Something about it, not the thing itself",
         [
             "sticker", "pegatina", "aufkleber", "label only", "poster",
-            "strategy guide", "guia oficial", "spieleberater", "llavero", "keychain", "figura", "figure", "amiibo",
+            "strategy guide", "guia oficial", "spieleberater", "llavero", "keychain", "figura", "figure", "amiibo", "physical case", "preorder", "preordine", "vorbestellung",
             "codigo", "download code", "dlc", "pre order", "reserva", "precommande",
         ]),
     ];
@@ -205,6 +208,16 @@ internal static class PriceEstimator
         "art book", "artbook", "figure edition",
     ];
 
+    // Consoles of a game or a birthday ("Switch 2 The Legend of Zelda", "40 Aniversario"), or sold with that game: another
+    // product, unless the item names it too.
+    private static readonly string[] ConsoleThemes =
+    [
+        "zelda", "mario", "pokemon", "pikachu", "eevee", "animal crossing", "splatoon", "fortnite", "kirby", "metroid", "donkey kong",
+        "monster hunter", "minecraft", "call of duty", "fifa", "fc 26", "fc 27", "god of war", "spider man", "spiderman", "final fantasy",
+        "gta", "grand theft auto", "astro bot", "hogwarts", "the last of us", "cyberpunk", "halo", "forza", "gears of war",
+        "aniversario", "anniversary", "anniversaire", "jubilaum", "aniversari",
+    ];
+
     // Console models: a listing naming one counts only when the item's name or variant names it too.
     private static readonly string[] ModelWords = ["pro", "digital", "oled", "lite", "xl", "ll", "mini", "sp", "micro", "slim"];
 
@@ -218,7 +231,7 @@ internal static class PriceEstimator
     private static readonly string[] AccessoryWords =
     [
         "mando", "controller", "control pad", "gamepad", "joystick", "cable", "cargador", "charger", "netzteil",
-        "adaptador", "adapter", "memory card", "tarjeta de memoria", "speicherkarte", "funda", "bolsa", "tasche",
+        "joy con", "joycon", "joycons", "joy cons", "dualsense", "dualshock", "adaptador", "adapter", "memory card", "tarjeta de memoria", "speicherkarte", "funda", "bolsa", "tasche",
     ];
 
     private static readonly string[] PalWords = ["pal", "pal esp", "pal es", "pal ukv", "pal ita", "pal fr", "pal de", "eur", "europe", "europa", "esp", "espanol", "spanish", "ukv", "fah", "noe", "ita", "fra"];
@@ -337,7 +350,7 @@ internal static class PriceEstimator
             }
             else if (tier is not { } copy)
             {
-                judged.Add(new JudgedListing(listing, null, ListingState.LeftOut, "Box or manual missing: neither loose nor complete"));
+                judged.Add(new JudgedListing(listing, null, ListingState.LeftOut, listing.ConditionId == NewCondition ? "Sold as new: often a copy" : "Box or manual missing: neither loose nor complete"));
             }
             else if (product.Kind != ItemKind.Accessory && ComesWithMore(listing.Title))
             {
@@ -466,6 +479,11 @@ internal static class PriceEstimator
                     return "Comes with games or extras";
                 }
 
+                if (ConsoleThemes.Any(w => ListingText.HasAny(text, [w]) && !ListingText.HasAny(own, [w])))
+                {
+                    return "A special edition, or with a game";
+                }
+
                 if (ModelWords.Any(w => w != "slim" && ListingText.HasAny(text, [w]) && !ListingText.HasAny(own, [w])))
                 {
                     return "Another model";   // a PS5 Pro or a Digital Edition for a plain PS5; an OLED for a Lite
@@ -486,7 +504,8 @@ internal static class PriceEstimator
     /// Which price a listing counts for, from its title (and eBay's "new" condition, for sealed): sealed words; complete
     /// words, or a box and a manual both named; loose words. A title that says nothing counts as loose for cartridges
     /// and consoles (that's how they're usually sold) and as complete for discs and cards (they come in their case).
-    /// A box without the manual, or the other way round, isn't counted.
+    /// A box without the manual, or the other way round, isn't counted. Anything sold as new counts as sealed, so a new
+    /// console doesn't raise the price of a used one; a cartridge "new" without its box is left out (often a copy).
     /// </summary>
     /// <param name="kind">What the product is.</param>
     /// <param name="media">The platform's media.</param>
@@ -512,12 +531,22 @@ internal static class PriceEstimator
                 return PriceTier.Loose;
             }
 
+            if (conditionId == NewCondition && !incomplete)
+            {
+                return PriceTier.Sealed;
+            }
+
             if (box || ListingText.HasAny(text, CompleteWords))
             {
-                return conditionId == 1000 && !incomplete ? PriceTier.Sealed : PriceTier.Complete;
+                return PriceTier.Complete;
             }
 
             return PriceTier.Loose;
+        }
+
+        if (conditionId == NewCondition && !incomplete)
+        {
+            return media != "cartridge" || box || ListingText.HasAny(text, CompleteWords) ? PriceTier.Sealed : null;
         }
 
         if (!incomplete && (ListingText.HasAny(text, CompleteWords) || (box && manual)))
